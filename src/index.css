@@ -1,25 +1,95 @@
 @import "tailwindcss";
 
 @theme {
-  --color-williams: #580087;
-  --color-williams-secondary: #7535a0;
-  --color-williams-light: #ede9fe;
-  --color-page: #f6f7f9;
-  --color-card: #ffffff;
-  --color-ink: #111827;
-  --color-muted: #64748b;
-  --color-line: #e2e8f0;
+  --color-williams: var(--williams);
+  --color-williams-secondary: var(--williams-secondary);
+  --color-williams-light: var(--williams-light);
+  --color-williams-text: var(--williams-text);
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-open: var(--open-text);
+  --color-open-bg: var(--open-bg);
+  --color-closed: var(--closed-text);
+  --color-closed-bg: var(--closed-bg);
+  --color-consent: var(--consent-text);
+  --color-consent-bg: var(--consent-bg);
+  --color-unknown: var(--unknown-text);
+  --color-unknown-bg: var(--unknown-bg);
+  --color-commitment: var(--commitment-text);
+  --color-commitment-bg: var(--commitment-bg);
+  --color-cal-lavender: #e4d5f7;
+  --color-cal-lavender-text: #552489;
+  --color-cal-blue: #d0e0f6;
+  --color-cal-blue-text: #24538b;
+  --color-cal-green: #c6ebdd;
+  --color-cal-green-text: #185c48;
+  --color-cal-amber: #fde8c8;
+  --color-cal-amber-text: #92400e;
   --font-sans: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
 
 :root {
-  color: #111827;
-  background: #f6f7f9;
+  --williams: #580087;
+  --williams-secondary: #7535a0;
+  --williams-light: #ede9fe;
+  --williams-text: #580087;
+  --page: #f6f7f9;
+  --card: #ffffff;
+  --ink: #111827;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --open-text: #047857;
+  --open-bg: #ecfdf5;
+  --closed-text: #b91c1c;
+  --closed-bg: #fef2f2;
+  --consent-text: #92400e;
+  --consent-bg: #fffbeb;
+  --unknown-text: #475569;
+  --unknown-bg: #f1f5f9;
+  --commitment-text: #475569;
+  --commitment-bg: #f1f5f9;
+  --on-primary: #ffffff;
+  --focus: #580087;
+  --scrollbar: #cbd5e1;
+  color: var(--ink);
+  background: var(--page);
   font-family: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+
+.dark {
+  --williams: #580087;
+  --williams-secondary: #7535a0;
+  --williams-light: #3b2750;
+  --williams-text: #e4d5f7;
+  --page: #12141a;
+  --card: #1b1f27;
+  --ink: #f3f4f6;
+  --muted: #94a3b8;
+  --line: #2d3544;
+  --open-text: #6ee7b7;
+  --open-bg: #064e3b;
+  --closed-text: #fca5a5;
+  --closed-bg: #7f1d1d;
+  --consent-text: #fcd34d;
+  --consent-bg: #78350f;
+  --unknown-text: #cbd5e1;
+  --unknown-bg: #334155;
+  --commitment-text: #e2e8f0;
+  --commitment-bg: #334155;
+  --on-primary: #ffffff;
+  --focus: #c4a0e0;
+  --scrollbar: #475569;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
+  background: var(--page);
+  color: var(--ink);
 }
 
 button,
@@ -29,13 +99,13 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid #580087;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 .sidebar-scroll::-webkit-scrollbar {
@@ -43,6 +113,6 @@ select {
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--scrollbar);
   border-radius: 999px;
 }

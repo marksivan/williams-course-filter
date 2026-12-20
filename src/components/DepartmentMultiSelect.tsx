@@ -101,7 +101,7 @@ export function DepartmentMultiSelect({ subjects, selected, onChange }: Departme
           <FilterChips
             chips={selected.map((subject) => ({
               key: subject,
-              label: subject,
+              label: `${departmentName(subject)} · ${subject}`,
               onRemove: () => onChange(selected.filter((item) => item !== subject)),
             }))}
           />
@@ -119,7 +119,7 @@ export function DepartmentMultiSelect({ subjects, selected, onChange }: Departme
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by name or prefix"
               aria-label="Search departments"
-              className="w-full rounded-lg border border-line py-2 pl-8 pr-2 text-sm"
+              className="w-full rounded-lg border border-line bg-card py-2 pl-8 pr-2 text-sm text-ink"
             />
           </label>
           <ul id={listId} role="listbox" aria-multiselectable="true" className="max-h-56 overflow-auto">
@@ -135,7 +135,7 @@ export function DepartmentMultiSelect({ subjects, selected, onChange }: Departme
                       role="option"
                       aria-selected={checked}
                       className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm ${
-                        index === activeIndex ? "bg-williams-light text-williams" : "text-ink hover:bg-page"
+                        index === activeIndex ? "bg-williams-light text-williams-text" : "text-ink hover:bg-page"
                       }`}
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={() => toggle(subject)}

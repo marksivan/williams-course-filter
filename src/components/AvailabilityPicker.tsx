@@ -1,6 +1,7 @@
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { validateAvailabilityDraft } from "../lib/availability";
+import { availabilityCovers, consolidateAvailability } from "../lib/availabilityRanges";
 import { formatClock } from "../lib/format";
 import { parseTimeInput, toTimeInputValue } from "../lib/time";
 import type { AvailabilityRange, DayCode } from "../types/course";
@@ -13,6 +14,11 @@ interface AvailabilityPickerProps {
 }
 
 const DEFAULT_DAYS: DayCode[] = ["M", "T", "W", "R", "F"];
+const QUICK_SELECTIONS: { label: string; days: DayCode[] }[] = [
+  { label: "All weekdays", days: ["M", "T", "W", "R", "F"] },
+  { label: "MWF", days: ["M", "W", "F"] },
+  { label: "Tue/Thu", days: ["T", "R"] },
+];
 
 export function AvailabilityPicker({ ranges, onChange, embedded = false }: AvailabilityPickerProps) {
   const [days, setDays] = useState<DayCode[]>([]);
@@ -20,6 +26,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
   const [end, setEnd] = useState(toTimeInputValue(DEFAULT_DAY_END));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const displayed = consolidateAvailability(ranges);
 
   function toggleDay(day: DayCode) {
     setDays((current) =>
@@ -44,17 +51,19 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
     }
     const startMinutes = parseTimeInput(start)!;
     const endMinutes = parseTimeInput(end)!;
+    const selectedDays = DEFAULT_DAYS.filter((day) => days.includes(day));
+    const others = editingId ? ranges.filter((range) => range.id !== editingId) : ranges;
+    if (availabilityCovers(others, selectedDays, startMinutes, endMinutes)) {
+      setError("That time range is already included.");
+      return;
+    }
     const nextRange: AvailabilityRange = {
       id: editingId ?? crypto.randomUUID(),
-      days: DEFAULT_DAYS.filter((day) => days.includes(day)),
+      days: selectedDays,
       startMinutes,
       endMinutes,
     };
-    onChange(
-      editingId
-        ? ranges.map((range) => (range.id === editingId ? nextRange : range))
-        : [...ranges, nextRange],
-    );
+    onChange(consolidateAvailability(editingId ? [...others, nextRange] : [...ranges, nextRange]));
     resetForm();
   }
 
@@ -70,10 +79,10 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
     <section className={embedded ? "" : "rounded-2xl border border-line bg-card p-4"}>
       <div className="mb-3 flex items-center justify-between gap-3">
         {!embedded && <h2 className="text-base font-semibold text-ink">Availability</h2>}
-        {ranges.length > 0 && (
+        {displayed.length > 0 && (
           <button
             type="button"
-            className="ml-auto text-sm font-medium text-williams hover:text-williams-secondary"
+            className="ml-auto text-sm font-medium text-williams-text hover:text-williams-secondary"
             onClick={() => {
               onChange([]);
               resetForm();
@@ -84,7 +93,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         )}
       </div>
 
-      <fieldset className="mb-3">
+      <fieldset className="mb-2">
         <legend className="mb-2 text-sm font-medium text-ink">Days</legend>
         <div className="grid grid-cols-5 gap-1.5">
           {DAY_OPTIONS.map((day) => {
@@ -94,10 +103,10 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
                 key={day.code}
                 type="button"
                 aria-pressed={selected}
-                className={`rounded-full px-1 py-1.5 text-sm font-medium ${
+                className={`rounded-full border px-1 py-1.5 text-sm font-medium ${
                   selected
-                    ? "bg-williams text-white"
-                    : "border border-line bg-card text-muted hover:border-williams-secondary hover:text-ink"
+                    ? "border-williams bg-williams-light text-williams-text"
+                    : "border-line bg-card text-muted hover:border-williams-secondary hover:text-ink"
                 }`}
                 onClick={() => toggleDay(day.code)}
               >
@@ -107,6 +116,22 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
           })}
         </div>
       </fieldset>
+
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {QUICK_SELECTIONS.map((selection) => (
+          <button
+            key={selection.label}
+            type="button"
+            className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted hover:border-williams-secondary hover:text-ink"
+            onClick={() => {
+              setDays(selection.days);
+              setError(null);
+            }}
+          >
+            {selection.label}
+          </button>
+        ))}
+      </div>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
         <label className="block text-sm">
@@ -136,7 +161,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
       </div>
 
       {error && (
-        <p className="mb-2 text-sm text-red-700" role="alert">
+        <p className="mb-2 text-sm text-closed" role="alert">
           {error}
         </p>
       )}
@@ -161,39 +186,53 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         )}
       </div>
 
-      {ranges.length === 0 ? (
+      {displayed.length === 0 ? (
         <p className="text-sm text-muted">No times selected. Results show available offerings.</p>
       ) : (
-        <ul className="space-y-1.5">
-          {ranges.map((range) => (
-            <li
-              key={range.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-2 text-sm"
-            >
-              <span className="text-ink">
-                {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
-                {": "}
-                {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}
-              </span>
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  className="font-medium text-williams hover:text-williams-secondary"
-                  onClick={() => editRange(range)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="font-medium text-muted hover:text-ink"
-                  onClick={() => onChange(ranges.filter((item) => item.id !== range.id))}
-                >
-                  Remove
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="mb-2 text-sm text-muted">
+            Filtering by{" "}
+            {displayed
+              .map(
+                (range) =>
+                  `${range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")} ${formatClock(range.startMinutes)}–${formatClock(range.endMinutes)}`,
+              )
+              .join("; ")}
+            .
+          </p>
+          <ul className="space-y-1.5">
+            {displayed.map((range) => (
+              <li
+                key={range.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm"
+              >
+                <span className="text-ink">
+                  {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
+                  {": "}
+                  {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}
+                </span>
+                <span className="flex gap-1">
+                  <button
+                    type="button"
+                    aria-label="Edit"
+                    className="rounded-md p-1 text-williams-text hover:bg-card"
+                    onClick={() => editRange(range)}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Remove"
+                    className="rounded-md p-1 text-muted hover:bg-card hover:text-ink"
+                    onClick={() => onChange(displayed.filter((item) => item.id !== range.id))}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

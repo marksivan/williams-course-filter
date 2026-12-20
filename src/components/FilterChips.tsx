@@ -22,7 +22,7 @@ export function FilterChips({ chips }: FilterChipsProps) {
           key={chip.key}
           type="button"
           onClick={chip.onRemove}
-          className="inline-flex items-center gap-1 rounded-full bg-williams-light px-2.5 py-1 text-xs font-medium text-williams hover:bg-[#e4ddfd]"
+          className="inline-flex items-center gap-1 rounded-full border border-williams bg-williams-light px-2.5 py-1 text-xs font-medium text-williams-text hover:bg-page"
         >
           {chip.label}
           <X className="h-3 w-3" aria-hidden="true" />

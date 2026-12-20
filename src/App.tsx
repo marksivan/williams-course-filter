@@ -13,6 +13,8 @@ import { WeeklyCalendar } from "./components/WeeklyCalendar";
 import { useCourseData } from "./hooks/useCourseData";
 import { useCourseSearch } from "./hooks/useCourseSearch";
 import { useSavedCourses } from "./hooks/useSavedCourses";
+import { useTheme } from "./hooks/useTheme";
+import { splitMatchGroups } from "./lib/matchGroups";
 import { DEFAULT_PAGE_SIZE } from "./lib/pagination";
 import { DEFAULT_SORT, sortResults, type SortKey } from "./lib/sort";
 import type { CourseOffering, ScheduleCommitment } from "./types/course";
@@ -24,6 +26,7 @@ export default function App() {
     useCourseData();
   const { ranges, setRanges, filters, setFilters, results } = useCourseSearch(courses);
   const saved = useSavedCourses(selectedTermId, courses);
+  const { theme, toggleTheme } = useTheme();
   const [view, setView] = useState<"search" | "saved">("search");
   const [resultsView, setResultsView] = useState<"list" | "calendar">("list");
   const [commitments, setCommitments] = useState<ScheduleCommitment[]>([]);
@@ -32,6 +35,7 @@ export default function App() {
   const [sortKey, setSortKey] = useState<SortKey>(DEFAULT_SORT);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [excludeUnknownTimes, setExcludeUnknownTimes] = useState(false);
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
   const filtersCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -46,20 +50,31 @@ export default function App() {
     [saved.conflicts],
   );
 
-  const sortedResults = useMemo(() => sortResults(results, sortKey), [results, sortKey]);
-  const filterCount = sidebarFilterCount(filters);
   const hasAvailability = ranges.length > 0;
+  const groups = useMemo(() => splitMatchGroups(results, hasAvailability), [results, hasAvailability]);
+  const confirmedResults = useMemo(() => sortResults(groups.confirmed, sortKey), [groups.confirmed, sortKey]);
+  const potentialResults = useMemo(() => sortResults(groups.potential, sortKey), [groups.potential, sortKey]);
+  const visibleResults = useMemo(
+    () =>
+      hasAvailability
+        ? excludeUnknownTimes
+          ? confirmedResults
+          : [...confirmedResults, ...potentialResults]
+        : sortResults(results, sortKey),
+    [confirmedResults, excludeUnknownTimes, hasAvailability, potentialResults, results, sortKey],
+  );
+  const filterCount = sidebarFilterCount(filters);
   const countLabel = loading
     ? "Loading courses…"
-    : `${sortedResults.length} ${
-        hasAvailability
-          ? sortedResults.length === 1
-            ? "matching course"
-            : "matching courses"
-          : sortedResults.length === 1
-            ? "offering"
-            : "offerings"
-      }`;
+    : hasAvailability
+      ? `${confirmedResults.length} confirmed ${
+          confirmedResults.length === 1 ? "match" : "matches"
+        }${
+          excludeUnknownTimes
+            ? ""
+            : ` · ${potentialResults.length} unconfirmed`
+        }`
+      : `${visibleResults.length} ${visibleResults.length === 1 ? "offering" : "offerings"}`;
 
   const calendarCourses = [
     ...saved.offerings.map((offering) => ({
@@ -115,9 +130,11 @@ export default function App() {
         stale={stale}
         view={view}
         savedCount={saved.savedIds.length}
+        theme={theme}
         onViewChange={setView}
+        onToggleTheme={toggleTheme}
       />
-      <main className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-5 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
+      <main className="mx-auto grid w-full max-w-[96rem] flex-1 gap-6 px-4 py-5 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] lg:px-6">
         <aside className="sidebar-scroll hidden min-w-0 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           {sidebar}
         </aside>
@@ -172,7 +189,7 @@ export default function App() {
               </div>
               {saved.offerings.length === 0 && (
                 <div className="mb-3 rounded-xl border border-dashed border-line bg-page p-4 text-center">
-                  <p className="text-sm text-muted">No saved courses yet.</p>
+                  <p className="text-sm text-muted">No saved courses yet. Find a course and use the bookmark to add it here.</p>
                   <button
                     type="button"
                     className="mt-3 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
@@ -187,10 +204,14 @@ export default function App() {
                   availability={ranges}
                   commitments={commitments}
                   courses={calendarCourses}
-                  conflicts={saved.conflicts}
                   onSelectCourse={setSelectedOffering}
                   selectedOfferingId={selectedOffering?.id ?? null}
                 />
+              )}
+              {saved.conflicts.some((conflict) => !conflict.uncertain) && (
+                <p className="mt-3 text-sm text-closed" role="status">
+                  Some saved courses overlap. Conflicting blocks are outlined in red.
+                </p>
               )}
               {selectedOffering && (
                 <div className="mt-3" id="calendar-course-details">
@@ -211,10 +232,12 @@ export default function App() {
             </section>
           ) : (
             <CourseResults
-              results={sortedResults}
+              results={visibleResults}
               loading={loading}
               error={error}
               hasAvailability={hasAvailability}
+              excludeUnknownTimes={excludeUnknownTimes}
+              onExcludeUnknownTimesChange={setExcludeUnknownTimes}
               resetKey={`${selectedTermId}|${JSON.stringify(ranges)}|${JSON.stringify(filters)}|${sortKey}`}
               savedIds={saved.savedIds}
               conflictedIds={conflictedIds}
@@ -224,7 +247,7 @@ export default function App() {
                 if (!window.matchMedia("(hover: hover)").matches) {
                   return;
                 }
-                const match = sortedResults.find((result) => result.offering.id === offeringId);
+                const match = visibleResults.find((result) => result.offering.id === offeringId);
                 setPreviewOffering(match?.offering ?? null);
               }}
             />

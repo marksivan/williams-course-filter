@@ -52,13 +52,13 @@ export function ResultsToolbar({
           type="search"
           value={keyword}
           onChange={(event) => onKeywordChange(event.target.value)}
-          placeholder="Search courses, instructors or course codes..."
-          aria-label="Search courses, instructors or course codes..."
+          placeholder="Search courses or instructors"
+          aria-label="Search courses, instructors or course codes"
           className="w-full rounded-lg border border-line bg-card py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-muted"
         />
       </label>
 
-      <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between">
         <p className="text-sm font-medium text-ink">{countLabel}</p>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-muted">
@@ -97,7 +97,7 @@ export function ResultsToolbar({
               aria-pressed={resultsView === "list"}
               aria-label="List view"
               className={`rounded-md p-1.5 ${
-                resultsView === "list" ? "bg-williams-light text-williams" : "text-muted hover:text-ink"
+                resultsView === "list" ? "bg-williams-light text-williams-text" : "text-muted hover:text-ink"
               }`}
               onClick={() => onResultsViewChange("list")}
             >
@@ -108,7 +108,7 @@ export function ResultsToolbar({
               aria-pressed={resultsView === "calendar"}
               aria-label="Calendar view"
               className={`rounded-md p-1.5 ${
-                resultsView === "calendar" ? "bg-williams-light text-williams" : "text-muted hover:text-ink"
+                resultsView === "calendar" ? "bg-williams-light text-williams-text" : "text-muted hover:text-ink"
               }`}
               onClick={() => onResultsViewChange("calendar")}
             >

@@ -1,4 +1,4 @@
-import { Shield, Upload } from "lucide-react";
+import { ChevronDown, ExternalLink, Shield, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { freeTimeFromCommitments, parseScheduleFile } from "../lib/import";
 import { parseTimeInput, toTimeInputValue } from "../lib/time";
@@ -16,6 +16,8 @@ interface SelectedFile {
   name: string;
   size: number;
 }
+
+const WSO_FACTRAK_URL = "https://wso.williams.edu/factrak";
 
 function formatFileSize(size: number): string {
   if (size < 1024) {
@@ -37,6 +39,7 @@ export function ScheduleUpload({
   const [loading, setLoading] = useState(false);
   const [applied, setApplied] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [dayStart, setDayStart] = useState(toTimeInputValue(DEFAULT_DAY_START));
   const [dayEnd, setDayEnd] = useState(toTimeInputValue(DEFAULT_DAY_END));
 
@@ -101,9 +104,51 @@ export function ScheduleUpload({
   }
 
   return (
-    <div>
-      <p className="mb-3 text-sm text-muted">
-        Export your current classes as ICS or CSV, then review the meetings before applying free time.
+    <div className="space-y-3">
+      <section className="rounded-xl border border-line bg-page p-3">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-williams-light text-williams-text">
+            <ExternalLink className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-ink">Import from WSO</h3>
+            <p className="mt-0.5 text-sm text-muted">
+              Export your Factrak schedule, then upload the ICS file here.
+            </p>
+            <a
+              href={WSO_FACTRAK_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
+            >
+              Open WSO Factrak
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            <button
+              type="button"
+              className="mt-2 flex items-center gap-1 text-sm font-medium text-williams-text hover:text-williams-secondary"
+              aria-expanded={instructionsOpen}
+              onClick={() => setInstructionsOpen((current) => !current)}
+            >
+              How to export from WSO
+              <ChevronDown className={`h-4 w-4 ${instructionsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            {instructionsOpen && (
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted">
+                <li>Open WSO Factrak.</li>
+                <li>Select Your Courses.</li>
+                <li>Select the appropriate semester.</li>
+                <li>Click the three-dot menu next to Schedule.</li>
+                <li>Select Export to calendar (.ics).</li>
+                <li>Import the downloaded file below.</li>
+              </ol>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <p className="text-sm text-muted">
+        You can also import an ICS or CSV file from another calendar app.
       </p>
 
       <div
@@ -124,7 +169,7 @@ export function ScheduleUpload({
           }
         }}
       >
-        <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-williams-light text-williams">
+        <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-williams-light text-williams-text">
           <Upload className="h-5 w-5" aria-hidden="true" />
         </div>
         <p className="text-sm font-medium text-ink">Drag and drop your schedule</p>
@@ -150,11 +195,11 @@ export function ScheduleUpload({
         />
       </div>
 
-      <div className="mt-3 space-y-2 text-sm">
+      <div className="space-y-2 text-sm">
         <a
           href={`${import.meta.env.BASE_URL}sample-schedule.csv`}
           download="sample-schedule.csv"
-          className="font-medium text-williams hover:text-williams-secondary"
+          className="font-medium text-williams-text hover:text-williams-secondary"
         >
           Download sample CSV
         </a>
@@ -165,23 +210,23 @@ export function ScheduleUpload({
       </div>
 
       {loading && (
-        <p className="mt-2 text-sm text-muted" role="status">
+        <p className="text-sm text-muted" role="status">
           Reading schedule…
         </p>
       )}
       {error && (
-        <p className="mt-2 text-sm text-red-700" role="alert">
+        <p className="text-sm text-closed" role="alert">
           {error}
         </p>
       )}
       {file && commitments.length > 0 && (
-        <p className="mt-2 text-sm text-emerald-800" role="status">
+        <p className="text-sm text-open" role="status">
           {file.name} ({formatFileSize(file.size)}) · {commitments.length}{" "}
           {commitments.length === 1 ? "commitment" : "commitments"} extracted
         </p>
       )}
       {warnings.length > 0 && commitments.length > 0 && (
-        <ul className="mt-1 list-disc pl-5 text-sm text-amber-800">
+        <ul className="list-disc pl-5 text-sm text-muted">
           {warnings.map((warning) => (
             <li key={warning}>{warning}</li>
           ))}
@@ -189,7 +234,7 @@ export function ScheduleUpload({
       )}
 
       {commitments.length > 0 && (
-        <div className="mt-3 space-y-3">
+        <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-sm">
               <span className="mb-1.5 block font-medium text-ink">Day starts</span>
@@ -197,7 +242,7 @@ export function ScheduleUpload({
                 type="time"
                 value={dayStart}
                 onChange={(event) => setDayStart(event.target.value)}
-                className="w-full rounded-lg border border-line px-2 py-1.5"
+                className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
               />
             </label>
             <label className="block text-sm">
@@ -206,7 +251,7 @@ export function ScheduleUpload({
                 type="time"
                 value={dayEnd}
                 onChange={(event) => setDayEnd(event.target.value)}
-                className="w-full rounded-lg border border-line px-2 py-1.5"
+                className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
               />
             </label>
           </div>
@@ -218,7 +263,7 @@ export function ScheduleUpload({
                   aria-label="Commitment title"
                   value={commitment.title}
                   onChange={(event) => updateCommitment(commitment.id, { title: event.target.value })}
-                  className="mb-2 w-full rounded-lg border border-line px-2 py-1.5 text-sm"
+                  className="mb-2 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
                 />
                 <div className="mb-2 flex flex-wrap gap-1">
                   {DAY_OPTIONS.map((day) => {
@@ -230,7 +275,7 @@ export function ScheduleUpload({
                         aria-pressed={selected}
                         className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                           selected
-                            ? "bg-williams text-white"
+                            ? "border border-williams bg-williams-light text-williams-text"
                             : "border border-line text-muted hover:text-ink"
                         }`}
                         onClick={() =>
@@ -257,7 +302,7 @@ export function ScheduleUpload({
                         updateCommitment(commitment.id, { startMinutes: minutes });
                       }
                     }}
-                    className="rounded-lg border border-line px-2 py-1.5 text-sm"
+                    className="rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
                   />
                   <input
                     type="time"
@@ -269,7 +314,7 @@ export function ScheduleUpload({
                         updateCommitment(commitment.id, { endMinutes: minutes });
                       }
                     }}
-                    className="rounded-lg border border-line px-2 py-1.5 text-sm"
+                    className="rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
                   />
                 </div>
                 <div className="mt-1 text-right">
@@ -287,7 +332,7 @@ export function ScheduleUpload({
             ))}
           </ul>
 
-          {applied && <p className="text-sm text-emerald-800">Schedule applied to your availability.</p>}
+          {applied && <p className="text-sm text-open">Schedule applied to your availability.</p>}
 
           <div className="flex flex-wrap gap-2">
             <button

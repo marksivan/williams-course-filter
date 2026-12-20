@@ -26,7 +26,8 @@ npm run build
 ## Architecture
 
 - `src/components/` — semester selector, availability, schedule import, filters, results, saved courses, and weekly calendar
-- `src/hooks/` — loading `terms.json` and semester datasets, live search state, and saved-course persistence
+- `src/data/` — course source interface; the current implementation loads static JSON so a future authorized WSO course API can replace it without changing matching logic
+- `src/hooks/` — loading semester datasets through the course source, live search state, saved-course persistence, and light/dark theme
 - `src/lib/` — availability merging, academic filters, cross-list grouping, course matching, and browser-only schedule import
 - `src/types/` — TypeScript interfaces for courses, terms, and filters
 - `scripts/` — Python scraper, parser, and JSON validator
@@ -36,7 +37,9 @@ npm run build
 
 Meeting times are stored as integer minutes since midnight. A meeting fits an availability window when its start is at or after the window start, its end is at or before the window end, and the meeting day is included. Overlapping or adjacent windows on the same day are merged first. A course is a confirmed match only when every required recurring meeting fits the combined availability. Organizational meetings (`RORG`, `FORG`) are ignored. TBA times, tutorials with unknown meeting times, and unverified lab/conference requirements appear as potential matches. Cross-listed prefixes that share a catalog `crsid` and section are shown as one offering, with each prefix and division preserved. When no availability is set, results are labeled as available offerings rather than confirmed matches.
 
-Schedule import accepts ICS and CSV files and parses them in the browser. Students can enter times manually or import a file from the same availability card. A sample CSV is available at `public/sample-schedule.csv`. The importer is organized so PDF or screenshot parsers can be added later. Keyword search sits above the results. List results are sorted and then paginated in the browser after filters are applied. Saved courses stay in `localStorage` and are stored separately for each semester. The interface uses the Williams purple palette, a department multi-select, and a weekly calendar of saved courses, imported commitments, and availability.
+When availability is set, confirmed matches appear first and courses with unconfirmed schedules stay in a separate collapsible section with their own pagination. Students can exclude unknown meeting times entirely. Sorting applies independently within each group. When no availability is set, the list shows eligible offerings without claiming that their schedules were verified.
+
+Schedule import accepts ICS and CSV files and parses them in the browser. The import panel includes WSO Factrak export steps and still accepts generic calendar files. Students can enter times manually or import a file from the same availability card. A sample CSV is available at `public/sample-schedule.csv`. Imported schedule data stays on the student's device. Keyword search sits above the results. List results are sorted and then paginated in the browser after filters are applied. Saved courses stay in `localStorage` and are stored separately for each semester. The interface uses centralized color tokens, light and dark mode, a department multi-select, and a weekly calendar of saved courses, imported commitments, and availability.
 
 ## Data sources
 

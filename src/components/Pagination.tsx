@@ -7,9 +7,17 @@ interface PaginationProps {
   total: number;
   noun: string;
   onPageChange: (page: number) => void;
+  label?: string;
 }
 
-export function Pagination({ page, pageSize, total, noun, onPageChange }: PaginationProps) {
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  noun,
+  onPageChange,
+  label = "Pagination",
+}: PaginationProps) {
   if (total === 0) {
     return null;
   }
@@ -20,7 +28,7 @@ export function Pagination({ page, pageSize, total, noun, onPageChange }: Pagina
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted">{paginationSummary(page, pageSize, total, noun)}</p>
       {totalPages > 1 && (
-        <nav className="flex flex-wrap items-center gap-1" aria-label="Pagination">
+        <nav className="flex flex-wrap items-center gap-1" aria-label={label}>
           <button
             type="button"
             className="rounded-lg border border-line p-1.5 text-ink disabled:cursor-not-allowed disabled:opacity-40"

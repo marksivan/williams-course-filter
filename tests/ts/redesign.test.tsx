@@ -90,7 +90,7 @@ describe("department multi-select", () => {
       <DepartmentMultiSelect subjects={["CSCI", "MATH", "PSYC"]} selected={["CSCI"]} onChange={onChange} />,
     );
     await user.keyboard("{Escape}");
-    expect(screen.getByText("CSCI")).toBeInTheDocument();
+    expect(screen.getByText("Computer Science · CSCI")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /1 selected/ }));
     await user.keyboard("{ArrowDown}{Enter}");
@@ -111,7 +111,8 @@ describe("filter panel", () => {
     );
 
     expect(screen.getByText("Course type: Lecture")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reset all" }));
+    expect(screen.getByRole("button", { name: /Advanced filters \(1\)/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reset filters" }));
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, keyword: "python" });
   });
 });
@@ -162,7 +163,7 @@ describe("results toolbar", () => {
       />,
     );
 
-    expect(screen.getByPlaceholderText("Search courses, instructors or course codes...")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search courses or instructors")).toBeInTheDocument();
     expect(screen.getByText("284 offerings")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Sort by"), "title");
     expect(onSortChange).toHaveBeenCalledWith("title");

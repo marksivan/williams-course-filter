@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { CourseSection, TermDataset, TermInfo, TermsManifest } from "../types/course";
+import { staticJsonCourseSource, type CourseSource } from "../data/courseSource";
 import { defaultTermId } from "../lib/matching";
+import type { CourseSection, TermInfo } from "../types/course";
 
 interface CourseDataState {
   terms: TermInfo[];
@@ -12,11 +13,7 @@ interface CourseDataState {
   setSelectedTermId: (termId: string) => void;
 }
 
-function dataUrl(path: string): string {
-  return `${import.meta.env.BASE_URL}data/${path}`;
-}
-
-export function useCourseData(): CourseDataState {
+export function useCourseData(source: CourseSource = staticJsonCourseSource): CourseDataState {
   const [terms, setTerms] = useState<TermInfo[]>([]);
   const [selectedTermId, setSelectedTermId] = useState("");
   const [courses, setCourses] = useState<CourseSection[]>([]);
@@ -28,11 +25,7 @@ export function useCourseData(): CourseDataState {
     let cancelled = false;
     async function loadTerms() {
       try {
-        const response = await fetch(dataUrl("terms.json"));
-        if (!response.ok) {
-          throw new Error("Could not load semester list.");
-        }
-        const manifest = (await response.json()) as TermsManifest;
+        const manifest = await source.loadTerms();
         if (cancelled) {
           return;
         }
@@ -50,7 +43,7 @@ export function useCourseData(): CourseDataState {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [source]);
 
   useEffect(() => {
     if (!selectedTermId || terms.length === 0) {
@@ -67,11 +60,7 @@ export function useCourseData(): CourseDataState {
     setError(null);
     async function loadCourses() {
       try {
-        const response = await fetch(dataUrl(termFile));
-        if (!response.ok) {
-          throw new Error(`Could not load ${termLabel} courses.`);
-        }
-        const dataset = (await response.json()) as TermDataset;
+        const dataset = await source.loadTerm(termFile);
         if (!cancelled) {
           setCourses(dataset.courses);
           setUpdatedAt(dataset.updatedAt);
@@ -80,7 +69,7 @@ export function useCourseData(): CourseDataState {
       } catch (err) {
         if (!cancelled) {
           setCourses([]);
-          setError(err instanceof Error ? err.message : "Could not load courses.");
+          setError(err instanceof Error ? err.message : `Could not load ${termLabel} courses.`);
           setLoading(false);
         }
       }
@@ -89,7 +78,7 @@ export function useCourseData(): CourseDataState {
     return () => {
       cancelled = true;
     };
-  }, [selectedTermId, terms]);
+  }, [selectedTermId, source, terms]);
 
   return {
     terms,

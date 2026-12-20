@@ -21,9 +21,9 @@ export function SavedCourses({
     return <p className="text-sm text-muted">Loading saved courses…</p>;
   }
 
-  const conflicted = new Set(
-    conflicts.filter((conflict) => !conflict.uncertain).flatMap((conflict) => [conflict.leftId, conflict.rightId]),
-  );
+  const actualConflicts = conflicts.filter((conflict) => !conflict.uncertain);
+  const uncertainNotes = conflicts.filter((conflict) => conflict.uncertain);
+  const conflicted = new Set(actualConflicts.flatMap((conflict) => [conflict.leftId, conflict.rightId]));
 
   return (
     <section>
@@ -34,15 +34,26 @@ export function SavedCourses({
         </p>
       </div>
 
-      {conflicts.length > 0 && (
-        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          <p className="font-medium">Schedule notes</p>
+      {actualConflicts.length > 0 && (
+        <div className="mb-3 rounded-xl border border-closed bg-closed-bg px-3 py-2 text-sm text-closed">
+          <p className="font-medium">Schedule conflicts</p>
           <ul className="mt-1 list-disc pl-5">
-            {conflicts.map((conflict) => (
+            {actualConflicts.map((conflict) => (
               <li key={`${conflict.leftId}-${conflict.rightId}`}>
-                {conflict.uncertain
-                  ? `${conflict.leftLabel} or ${conflict.rightLabel} has an unknown meeting time.`
-                  : `${conflict.leftLabel} overlaps ${conflict.rightLabel}.`}
+                {conflict.leftLabel} overlaps {conflict.rightLabel}.
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {uncertainNotes.length > 0 && (
+        <div className="mb-3 rounded-xl border border-line bg-unknown-bg px-3 py-2 text-sm text-unknown">
+          <p className="font-medium">Unconfirmed meeting times</p>
+          <ul className="mt-1 list-disc pl-5">
+            {uncertainNotes.map((conflict) => (
+              <li key={`${conflict.leftId}-${conflict.rightId}`}>
+                {conflict.leftLabel} or {conflict.rightLabel} has an unknown meeting time.
               </li>
             ))}
           </ul>
@@ -61,7 +72,7 @@ export function SavedCourses({
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {offerings.map((offering) => (
             <CourseCard
               key={offering.id}

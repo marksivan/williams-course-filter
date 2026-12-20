@@ -37,7 +37,7 @@ export function AvailabilityPanel({
           role="tab"
           aria-selected={tab === "manual"}
           className={`rounded-md px-2 py-1.5 text-sm font-medium ${
-            tab === "manual" ? "bg-williams-light text-williams" : "text-muted hover:text-ink"
+            tab === "manual" ? "bg-williams-light text-williams-text" : "text-muted hover:text-ink"
           }`}
           onClick={() => setTab("manual")}
         >
@@ -48,7 +48,7 @@ export function AvailabilityPanel({
           role="tab"
           aria-selected={tab === "import"}
           className={`rounded-md px-2 py-1.5 text-sm font-medium ${
-            tab === "import" ? "bg-williams-light text-williams" : "text-muted hover:text-ink"
+            tab === "import" ? "bg-williams-light text-williams-text" : "text-muted hover:text-ink"
           }`}
           onClick={() => setTab("import")}
         >
