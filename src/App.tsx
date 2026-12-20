@@ -204,7 +204,6 @@ export default function App() {
                   availability={ranges}
                   commitments={commitments}
                   courses={calendarCourses}
-                  conflicts={saved.conflicts}
                   onSelectCourse={setSelectedOffering}
                   selectedOfferingId={selectedOffering?.id ?? null}
                 />
@@ -239,7 +238,7 @@ export default function App() {
               hasAvailability={hasAvailability}
               excludeUnknownTimes={excludeUnknownTimes}
               onExcludeUnknownTimesChange={setExcludeUnknownTimes}
-              resetKey={`${selectedTermId}|${JSON.stringify(ranges)}|${JSON.stringify(filters)}|${sortKey}|${excludeUnknownTimes}`}
+              resetKey={`${selectedTermId}|${JSON.stringify(ranges)}|${JSON.stringify(filters)}|${sortKey}`}
               savedIds={saved.savedIds}
               conflictedIds={conflictedIds}
               onToggleSave={saved.toggle}

@@ -81,30 +81,14 @@ export function CourseCard({
         </button>
       </div>
 
-      <h3 className="mt-1.5 text-lg font-semibold leading-snug text-ink">{course.title}</h3>
-      <p className="mt-0.5 text-sm text-muted">
-        {course.instructors.length > 0 ? course.instructors.join(", ") : "Instructor TBA"}
-        {" · "}
-        {courseTypeLabel(course.sectionType)}
-      </p>
-
-      {knownMeetings.length > 0 && (
-        <ul className="mt-2 space-y-1">
-          {knownMeetings.map((meeting, index) => (
-            <MeetingRow key={`${course.id}-meeting-${index}`} meeting={meeting} index={index} />
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {divisions.map((division) => (
-          <Badge key={division}>Division {division}</Badge>
-        ))}
-        {requirements.ws && <Badge>WS</Badge>}
-        {requirements.dpe && <Badge>DPE</Badge>}
-        {requirements.qfr && <Badge>QFR</Badge>}
-        {consent && <ToneBadge tone={consent}>{consentLabel(course.consent)}</ToneBadge>}
-        <span className="ml-auto flex items-center gap-3">
+      <h3 className="mt-1 text-lg font-semibold leading-snug text-ink">{course.title}</h3>
+      <div className="mt-0.5 flex flex-wrap items-start justify-between gap-2">
+        <p className="text-sm text-muted">
+          {course.instructors.length > 0 ? course.instructors.join(", ") : "Instructor TBA"}
+          {" · "}
+          {courseTypeLabel(course.sectionType)}
+        </p>
+        <span className="flex items-center gap-3">
           {aliases.length === 1 && (
             <a
               href={course.url}
@@ -128,8 +112,28 @@ export function CourseCard({
         </span>
       </div>
 
+      {knownMeetings.length > 0 && (
+        <ul className="mt-1.5 space-y-0.5">
+          {knownMeetings.map((meeting, index) => (
+            <MeetingRow key={`${course.id}-meeting-${index}`} meeting={meeting} index={index} />
+          ))}
+        </ul>
+      )}
+
       {(unknownTime || status === "potential") && reasons[0] && (
-        <p className="mt-1.5 text-sm text-muted">{conciseReason(reasons[0])}</p>
+        <p className="mt-1 text-sm text-muted">{conciseReason(reasons[0])}</p>
+      )}
+
+      {(divisions.length > 0 || requirements.ws || requirements.dpe || requirements.qfr || consent) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {divisions.map((division) => (
+            <Badge key={division}>Division {division}</Badge>
+          ))}
+          {requirements.ws && <Badge>WS</Badge>}
+          {requirements.dpe && <Badge>DPE</Badge>}
+          {requirements.qfr && <Badge>QFR</Badge>}
+          {consent && <ToneBadge tone={consent}>{consentLabel(course.consent)}</ToneBadge>}
+        </div>
       )}
       {conflicted && <p className="mt-1.5 text-sm text-closed">Conflicts with another saved course.</p>}
 

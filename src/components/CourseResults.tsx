@@ -47,7 +47,7 @@ export function CourseResults({
     setPage(1);
     setPotentialPage(1);
     setPotentialOpen(false);
-  }, [resetKey, pageSize, excludeUnknownTimes]);
+  }, [resetKey, pageSize]);
 
   const pageResults = paginate(confirmed, page, pageSize);
   const potentialPageResults = paginate(potential, potentialPage, pageSize);
@@ -82,17 +82,7 @@ export function CourseResults({
   return (
     <section ref={sectionRef} aria-live="polite" className="scroll-mt-4 space-y-3">
       {hasAvailability && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted">
-            {confirmed.length} confirmed {confirmed.length === 1 ? "match" : "matches"}
-            {!excludeUnknownTimes && (
-              <>
-                {" · "}
-                {groups.potential.length} with unconfirmed{" "}
-                {groups.potential.length === 1 ? "schedule" : "schedules"}
-              </>
-            )}
-          </p>
+        <div className="flex justify-end">
           <label className="inline-flex items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"

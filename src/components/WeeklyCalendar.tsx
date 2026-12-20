@@ -1,5 +1,5 @@
 import { requiredMeetings } from "../lib/availability";
-import { formatClock, formatHourLabel, offeringCode } from "../lib/format";
+import { courseCode, formatClock, formatHourLabel, offeringCode } from "../lib/format";
 import type {
   AvailabilityRange,
   CourseOffering,
@@ -7,7 +7,6 @@ import type {
   ScheduleCommitment,
 } from "../types/course";
 import { DAY_OPTIONS } from "../types/course";
-import type { ScheduleConflict } from "../lib/saved";
 
 export interface CalendarCourse {
   offering: CourseOffering;
@@ -19,7 +18,6 @@ interface WeeklyCalendarProps {
   availability: AvailabilityRange[];
   commitments: ScheduleCommitment[];
   courses: CalendarCourse[];
-  conflicts: ScheduleConflict[];
   compact?: boolean;
   onSelectCourse?: (offering: CourseOffering) => void;
   selectedOfferingId?: string | null;
@@ -32,12 +30,10 @@ const COURSE_COLORS = [
   { background: "#FDE8C8", color: "#92400E" },
 ];
 
-function colorFor(id: string) {
-  let hash = 0;
-  for (const char of id) {
-    hash = (hash + char.charCodeAt(0)) % COURSE_COLORS.length;
-  }
-  return COURSE_COLORS[hash];
+function colorsFor(courses: CalendarCourse[]) {
+  return new Map(
+    courses.map((item, index) => [item.offering.id, COURSE_COLORS[index % COURSE_COLORS.length]]),
+  );
 }
 
 function hourBounds(
@@ -119,7 +115,6 @@ export function WeeklyCalendar({
   availability,
   commitments,
   courses,
-  conflicts,
   compact = false,
   onSelectCourse,
   selectedOfferingId = null,
@@ -130,16 +125,14 @@ export function WeeklyCalendar({
   for (let minute = start; minute <= end; minute += 60) {
     hours.push(minute);
   }
-  const conflictedIds = new Set(
-    conflicts.filter((conflict) => !conflict.uncertain).flatMap((conflict) => [conflict.leftId, conflict.rightId]),
-  );
+  const courseColors = colorsFor(courses);
   const height = compact ? 280 : 560;
 
   return (
     <div>
       <div className="max-w-full overflow-x-auto">
         <div
-          className={`grid min-w-[40rem] grid-cols-[3.5rem_repeat(5,minmax(0,1fr))] ${compact ? "text-xs" : "text-sm"}`}
+          className={`grid min-w-[52rem] grid-cols-[3.5rem_repeat(5,minmax(0,1fr))] ${compact ? "text-xs" : "text-sm"}`}
         >
           <div />
           {DAY_OPTIONS.map((day) => (
@@ -221,15 +214,22 @@ export function WeeklyCalendar({
                 if (!item) {
                   return null;
                 }
-                const conflicted = item.conflicted || conflictedIds.has(item.offering.id);
-                const palette = colorFor(item.offering.id);
+                const conflicted = blockConflicts(
+                  item.offering.id,
+                  day.code,
+                  block.startMinutes,
+                  block.endMinutes,
+                  courses,
+                );
+                const palette = courseColors.get(item.offering.id) ?? COURSE_COLORS[0];
                 const width = `calc((100% - 0.5rem) / ${block.columns})`;
                 return (
                   <button
                     key={`${block.id}-${day.code}`}
                     type="button"
                     onClick={() => onSelectCourse?.(item.offering)}
-                    className={`absolute overflow-hidden rounded-md px-1 text-left text-[11px] ${
+                    title={`${offeringCode(item.offering)} · ${formatClock(block.startMinutes)}–${formatClock(block.endMinutes)}`}
+                    className={`absolute overflow-hidden rounded-md px-1 text-left text-[11px] leading-tight ${
                       conflicted ? "ring-2 ring-closed" : ""
                     } ${item.preview ? "border border-dashed border-williams" : ""} ${
                       selectedOfferingId === item.offering.id ? "ring-2 ring-williams" : ""
@@ -242,7 +242,7 @@ export function WeeklyCalendar({
                       color: palette.color,
                     }}
                   >
-                    <span className="font-semibold">{offeringCode(item.offering)}</span>
+                    <span className="font-semibold">{courseCode(item.offering.representative)}</span>
                     <span className="block">
                       {formatClock(block.startMinutes)}–{formatClock(block.endMinutes)}
                     </span>
@@ -278,6 +278,28 @@ export function WeeklyCalendar({
       </ul>
     </div>
   );
+}
+
+function blockConflicts(
+  offeringId: string,
+  day: DayCode,
+  startMinutes: number,
+  endMinutes: number,
+  courses: CalendarCourse[],
+): boolean {
+  return courses.some((other) => {
+    if (other.offering.id === offeringId || other.preview) {
+      return false;
+    }
+    return requiredMeetings(other.offering.representative.meetings).some(
+      (meeting) =>
+        meeting.days.includes(day) &&
+        meeting.startMinutes !== null &&
+        meeting.endMinutes !== null &&
+        startMinutes < meeting.endMinutes &&
+        meeting.startMinutes < endMinutes,
+    );
+  });
 }
 
 function blockStyle(startMinutes: number, endMinutes: number, dayStart: number, span: number) {

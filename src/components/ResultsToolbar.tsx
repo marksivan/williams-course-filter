@@ -52,8 +52,8 @@ export function ResultsToolbar({
           type="search"
           value={keyword}
           onChange={(event) => onKeywordChange(event.target.value)}
-          placeholder="Search courses, instructors or course codes..."
-          aria-label="Search courses, instructors or course codes..."
+          placeholder="Search courses or instructors"
+          aria-label="Search courses, instructors or course codes"
           className="w-full rounded-lg border border-line bg-card py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-muted"
         />
       </label>

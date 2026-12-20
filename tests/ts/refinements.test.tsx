@@ -90,7 +90,8 @@ describe("confirmed and potential match groups", () => {
 
     expect(screen.getByText("Confirmed 1")).toBeInTheDocument();
     expect(screen.queryByText("Unconfirmed seminar")).not.toBeInTheDocument();
-    expect(screen.getByText(/12 confirmed matches · 1 with unconfirmed schedule/)).toBeInTheDocument();
+    expect(screen.getAllByText("Showing 1–10 of 12 confirmed matches").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Exclude courses with unknown meeting times")).toBeInTheDocument();
     expect(screen.getByText("Courses with unconfirmed schedules")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Courses with unconfirmed schedules/ }));

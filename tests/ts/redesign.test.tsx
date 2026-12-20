@@ -163,7 +163,7 @@ describe("results toolbar", () => {
       />,
     );
 
-    expect(screen.getByPlaceholderText("Search courses, instructors or course codes...")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search courses or instructors")).toBeInTheDocument();
     expect(screen.getByText("284 offerings")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Sort by"), "title");
     expect(onSortChange).toHaveBeenCalledWith("title");
