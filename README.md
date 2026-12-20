@@ -71,7 +71,7 @@ The GitHub Actions workflow `Update data and deploy` runs daily and can also be 
 
 ## Deployment
 
-The site is hosted on GitHub Pages. In the repository settings, set Pages to deploy from GitHub Actions. The production build uses the repository base path `/williams-course-filter/`.
+The site is hosted on GitHub Pages. The deploy workflow enables Pages and publishes from GitHub Actions. The production build uses the repository base path `/williams-course-filter/`.
 
 After the workflow succeeds, the site is available at:
 
