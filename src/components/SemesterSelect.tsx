@@ -9,9 +9,9 @@ interface SemesterSelectProps {
 export function SemesterSelect({ terms, value, onChange }: SemesterSelectProps) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">Semester</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink">Semester</span>
       <select
-        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:border-[#4f0083] focus:outline-none focus:ring-2 focus:ring-[#4f0083]/30"
+        className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink hover:border-williams-secondary focus:border-williams"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >

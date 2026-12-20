@@ -23,83 +23,76 @@ function result(index: number): MatchResult {
   };
 }
 
-describe("results pagination", () => {
-  const results = Array.from({ length: 25 }, (_, index) => result(index + 1));
-
-  it("shows the first page and moves to the next page", async () => {
-    const user = userEvent.setup();
-    render(
+function ResultsHarness({
+  results,
+  resetKey = "fall",
+}: {
+  results: MatchResult[];
+  resetKey?: string;
+}) {
+  const [pageSize, setPageSize] = useState(10);
+  return (
+    <>
+      <label>
+        Offerings per page
+        <select
+          aria-label="Offerings per page"
+          value={pageSize}
+          onChange={(event) => setPageSize(Number(event.target.value))}
+        >
+          <option value={10}>10 per page</option>
+          <option value={20}>20 per page</option>
+          <option value={50}>50 per page</option>
+        </select>
+      </label>
       <CourseResults
         results={results}
         loading={false}
         error={null}
         hasAvailability={false}
-        resetKey="fall"
+        resetKey={resetKey}
         savedIds={[]}
         conflictedIds={new Set()}
         onToggleSave={() => undefined}
-      />,
-    );
+        pageSize={pageSize}
+      />
+    </>
+  );
+}
+
+describe("results pagination", () => {
+  const results = Array.from({ length: 25 }, (_, index) => result(index + 1));
+
+  it("shows the first page and moves to the next page", async () => {
+    const user = userEvent.setup();
+    render(<ResultsHarness results={results} />);
     expect(screen.getByText("Course 1")).toBeInTheDocument();
     expect(screen.queryByText("Course 11")).not.toBeInTheDocument();
-    expect(screen.getByText("Showing 1–10 of 25 offerings")).toBeInTheDocument();
+    expect(screen.getAllByText("Showing 1–10 of 25 offerings").length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await user.click(screen.getAllByRole("button", { name: "Next page" })[0]);
     expect(screen.getByText("Course 11")).toBeInTheDocument();
     expect(screen.queryByText("Course 1")).not.toBeInTheDocument();
   });
 
   it("returns to the first page when filters change and hides controls for one page", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
-      <CourseResults
-        results={results}
-        loading={false}
-        error={null}
-        hasAvailability={false}
-        resetKey="fall"
-        savedIds={[]}
-        conflictedIds={new Set()}
-        onToggleSave={() => undefined}
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "Page 2" }));
+    const { rerender } = render(<ResultsHarness results={results} resetKey="fall" />);
+    await user.click(screen.getAllByRole("button", { name: "Page 2" })[0]);
     expect(screen.getByText("Course 11")).toBeInTheDocument();
 
-    rerender(
-      <CourseResults
-        results={results.slice(0, 4)}
-        loading={false}
-        error={null}
-        hasAvailability={false}
-        resetKey="fall-csci"
-        savedIds={[]}
-        conflictedIds={new Set()}
-        onToggleSave={() => undefined}
-      />,
-    );
+    rerender(<ResultsHarness results={results.slice(0, 4)} resetKey="fall-csci" />);
     expect(screen.getByText("Course 1")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
   });
 
   it("changes how many offerings appear when the page size changes", async () => {
     const user = userEvent.setup();
-    render(
-      <CourseResults
-        results={results}
-        loading={false}
-        error={null}
-        hasAvailability={false}
-        resetKey="fall"
-        savedIds={[]}
-        conflictedIds={new Set()}
-        onToggleSave={() => undefined}
-      />,
-    );
+    render(<ResultsHarness results={results} />);
     await user.selectOptions(screen.getByLabelText("Offerings per page"), "20");
     expect(screen.getByText("Course 20")).toBeInTheDocument();
     expect(screen.queryByText("Course 21")).not.toBeInTheDocument();
-    expect(screen.getByText("Showing 1–20 of 25 offerings")).toBeInTheDocument();
+    expect(screen.getAllByText("Showing 1–20 of 25 offerings").length).toBeGreaterThan(0);
   });
 });
 
@@ -138,6 +131,7 @@ describe("schedule import clearing", () => {
       }),
     );
     expect(await screen.findByText(/1 commitment extracted/)).toBeInTheDocument();
+    expect(screen.getByText("Your schedule stays on your device.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear import" }));
     expect(screen.getByText("Returned to manual availability")).toBeInTheDocument();
     expect(screen.queryByText(/commitment extracted/)).not.toBeInTheDocument();

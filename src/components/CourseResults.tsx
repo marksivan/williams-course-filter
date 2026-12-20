@@ -13,6 +13,8 @@ interface CourseResultsProps {
   savedIds: string[];
   conflictedIds: Set<string>;
   onToggleSave: (offeringId: string) => void;
+  pageSize?: number;
+  onPreview?: (offeringId: string) => void;
 }
 
 export function CourseResults({
@@ -24,23 +26,24 @@ export function CourseResults({
   savedIds,
   conflictedIds,
   onToggleSave,
+  pageSize = DEFAULT_PAGE_SIZE,
+  onPreview,
 }: CourseResultsProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   useEffect(() => {
     setPage(1);
   }, [resetKey, pageSize]);
 
-  const confirmed = results.filter((result) => result.status === "confirmed");
-  const available = results.filter((result) => result.status === "available");
-  const potential = results.filter((result) => result.status === "potential");
-  const ordered = hasAvailability ? [...confirmed, ...potential] : [...available, ...potential];
-  const pageResults = paginate(ordered, page, pageSize);
-  const pageConfirmed = pageResults.filter((result) => result.status === "confirmed");
-  const pageAvailable = pageResults.filter((result) => result.status === "available");
-  const pagePotential = pageResults.filter((result) => result.status === "potential");
+  const pageResults = paginate(results, page, pageSize);
+  const noun = hasAvailability
+    ? results.length === 1
+      ? "course"
+      : "courses"
+    : results.length === 1
+      ? "offering"
+      : "offerings";
 
   function goToPage(nextPage: number) {
     setPage(nextPage);
@@ -49,101 +52,55 @@ export function CourseResults({
 
   if (loading) {
     return (
-      <p className="rounded-lg border border-slate-200 bg-white px-3 py-4 text-sm text-slate-600" role="status">
+      <p className="rounded-2xl border border-line bg-card px-4 py-5 text-sm text-muted" role="status">
         Loading courses…
       </p>
     );
   }
   if (error) {
     return (
-      <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
         {error}
       </p>
     );
   }
 
-  const noun = hasAvailability
-    ? results.length === 1
-      ? "course"
-      : "courses"
-    : results.length === 1
-      ? "offering"
-      : "offerings";
-  const countLabel = `${results.length} ${
-    hasAvailability ? (results.length === 1 ? "matching course" : "matching courses") : noun
-  }`;
-
   return (
-    <section ref={sectionRef} aria-live="polite" className="scroll-mt-3">
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="text-base font-semibold text-slate-900">
-          {hasAvailability ? "Results" : "Available offerings"}
-        </h2>
-        <p className="text-sm text-slate-600">{countLabel}</p>
-      </div>
-
+    <section ref={sectionRef} aria-live="polite" className="scroll-mt-4 space-y-3">
       {results.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
+        <div className="rounded-2xl border border-dashed border-line bg-card p-5 text-sm text-muted">
           No courses match this semester, availability, and filters.
         </div>
       ) : (
-        <div className="space-y-4">
-          <ResultGroup
-            title={hasAvailability && pagePotential.length > 0 ? "Courses that fit your times" : ""}
-            results={hasAvailability ? pageConfirmed : pageAvailable}
-            savedIds={savedIds}
-            conflictedIds={conflictedIds}
-            onToggleSave={onToggleSave}
-          />
-          <ResultGroup
-            title="Potential matches"
-            results={pagePotential}
-            savedIds={savedIds}
-            conflictedIds={conflictedIds}
-            onToggleSave={onToggleSave}
-          />
+        <>
           <Pagination
             page={page}
             pageSize={pageSize}
-            total={ordered.length}
+            total={results.length}
             noun={noun}
             onPageChange={goToPage}
-            onPageSizeChange={setPageSize}
           />
-        </div>
+          <div className="space-y-3">
+            {pageResults.map((result) => (
+              <CourseCard
+                key={result.offering.id}
+                result={result}
+                saved={savedIds.includes(result.offering.id)}
+                conflicted={conflictedIds.has(result.offering.id)}
+                onToggleSave={() => onToggleSave(result.offering.id)}
+                onPreview={onPreview ? () => onPreview(result.offering.id) : undefined}
+              />
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={results.length}
+            noun={noun}
+            onPageChange={goToPage}
+          />
+        </>
       )}
     </section>
-  );
-}
-
-function ResultGroup({
-  title,
-  results,
-  savedIds,
-  conflictedIds,
-  onToggleSave,
-}: {
-  title: string;
-  results: MatchResult[];
-  savedIds: string[];
-  conflictedIds: Set<string>;
-  onToggleSave: (offeringId: string) => void;
-}) {
-  if (results.length === 0) {
-    return null;
-  }
-  return (
-    <div className="space-y-2">
-      {title && <h3 className="text-sm font-semibold text-slate-600">{title}</h3>}
-      {results.map((result) => (
-        <CourseCard
-          key={result.offering.id}
-          result={result}
-          saved={savedIds.includes(result.offering.id)}
-          conflicted={conflictedIds.has(result.offering.id)}
-          onToggleSave={() => onToggleSave(result.offering.id)}
-        />
-      ))}
-    </div>
   );
 }

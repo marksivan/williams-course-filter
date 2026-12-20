@@ -1,6 +1,8 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { validateAvailabilityDraft } from "../lib/availability";
-import { formatMinutes, parseTimeInput, toTimeInputValue } from "../lib/time";
+import { formatClock } from "../lib/format";
+import { parseTimeInput, toTimeInputValue } from "../lib/time";
 import type { AvailabilityRange, DayCode } from "../types/course";
 import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
 
@@ -65,13 +67,13 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
   }
 
   return (
-    <section className={embedded ? "" : "rounded-lg border border-slate-200 bg-white p-3"}>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        {!embedded && <h2 className="text-base font-semibold text-slate-900">Availability</h2>}
+    <section className={embedded ? "" : "rounded-2xl border border-line bg-card p-4"}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        {!embedded && <h2 className="text-base font-semibold text-ink">Availability</h2>}
         {ranges.length > 0 && (
           <button
             type="button"
-            className="ml-auto text-sm font-medium text-[#4f0083] hover:underline"
+            className="ml-auto text-sm font-medium text-williams hover:text-williams-secondary"
             onClick={() => {
               onChange([]);
               resetForm();
@@ -82,9 +84,9 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         )}
       </div>
 
-      <fieldset className="mb-2">
-        <legend className="mb-1 text-sm font-medium text-slate-700">Days</legend>
-        <div className="flex flex-wrap gap-1.5">
+      <fieldset className="mb-3">
+        <legend className="mb-2 text-sm font-medium text-ink">Days</legend>
+        <div className="grid grid-cols-5 gap-1.5">
           {DAY_OPTIONS.map((day) => {
             const selected = days.includes(day.code);
             return (
@@ -92,8 +94,10 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
                 key={day.code}
                 type="button"
                 aria-pressed={selected}
-                className={`rounded-full px-2.5 py-1 text-sm font-medium ${
-                  selected ? "bg-[#4f0083] text-white" : "border border-slate-300 bg-white text-slate-700"
+                className={`rounded-full px-1 py-1.5 text-sm font-medium ${
+                  selected
+                    ? "bg-williams text-white"
+                    : "border border-line bg-card text-muted hover:border-williams-secondary hover:text-ink"
                 }`}
                 onClick={() => toggleDay(day.code)}
               >
@@ -104,9 +108,9 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         </div>
       </fieldset>
 
-      <div className="mb-2 grid grid-cols-2 gap-2">
+      <div className="mb-3 grid grid-cols-2 gap-2">
         <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">Start</span>
+          <span className="mb-1.5 block font-medium text-ink">Start time</span>
           <input
             type="time"
             value={start}
@@ -114,11 +118,11 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
               setStart(event.target.value);
               setError(null);
             }}
-            className="w-full rounded-md border border-slate-300 px-2 py-1.5"
+            className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">End</span>
+          <span className="mb-1.5 block font-medium text-ink">End time</span>
           <input
             type="time"
             value={end}
@@ -126,7 +130,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
               setEnd(event.target.value);
               setError(null);
             }}
-            className="w-full rounded-md border border-slate-300 px-2 py-1.5"
+            className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
           />
         </label>
       </div>
@@ -141,15 +145,16 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         <button
           type="button"
           onClick={saveRange}
-          className="rounded-md bg-[#4f0083] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#3d0066]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
         >
+          <Plus className="h-4 w-4" aria-hidden="true" />
           {editingId ? "Save range" : "Add time range"}
         </button>
         {editingId && (
           <button
             type="button"
             onClick={resetForm}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+            className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-page"
           >
             Cancel edit
           </button>
@@ -157,30 +162,30 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
       </div>
 
       {ranges.length === 0 ? (
-        <p className="text-sm text-slate-500">No times selected. Results show available offerings.</p>
+        <p className="text-sm text-muted">No times selected. Results show available offerings.</p>
       ) : (
         <ul className="space-y-1.5">
           {ranges.map((range) => (
             <li
               key={range.id}
-              className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-sm"
+              className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-2 text-sm"
             >
-              <span>
+              <span className="text-ink">
                 {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
                 {": "}
-                {formatMinutes(range.startMinutes)}–{formatMinutes(range.endMinutes)}
+                {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}
               </span>
               <span className="flex gap-2">
                 <button
                   type="button"
-                  className="font-medium text-[#4f0083] hover:underline"
+                  className="font-medium text-williams hover:text-williams-secondary"
                   onClick={() => editRange(range)}
                 >
                   Edit
                 </button>
                 <button
                   type="button"
-                  className="font-medium text-slate-600 hover:underline"
+                  className="font-medium text-muted hover:text-ink"
                   onClick={() => onChange(ranges.filter((item) => item.id !== range.id))}
                 >
                   Remove
