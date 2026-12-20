@@ -19,6 +19,11 @@ export interface StoredAvailability {
   draft: AvailabilityDraft;
 }
 
+export interface StoredTermImport {
+  commitments: ScheduleCommitment[];
+  appliedRanges: AvailabilityRange[] | null;
+}
+
 export const DEFAULT_DRAFT: AvailabilityDraft = {
   days: [],
   startMinutes: DEFAULT_DAY_START,
@@ -128,24 +133,41 @@ export function writeStoredAvailability(value: StoredAvailability): void {
   writeJson(AVAILABILITY_KEY, value);
 }
 
-export function readStoredImports(): Record<string, ScheduleCommitment[]> {
+export function readStoredImports(): Record<string, StoredTermImport> {
   const parsed = readJson(IMPORTS_KEY);
   if (!parsed || typeof parsed !== "object") {
     return {};
   }
-  const result: Record<string, ScheduleCommitment[]> = {};
-  for (const [termId, commitments] of Object.entries(parsed as Record<string, unknown>)) {
-    if (!Array.isArray(commitments)) {
+  const result: Record<string, StoredTermImport> = {};
+  for (const [termId, value] of Object.entries(parsed as Record<string, unknown>)) {
+    if (Array.isArray(value)) {
+      result[termId] = {
+        commitments: value
+          .map(parseCommitment)
+          .filter((commitment): commitment is ScheduleCommitment => commitment !== null),
+        appliedRanges: null,
+      };
       continue;
     }
-    result[termId] = commitments
-      .map(parseCommitment)
-      .filter((commitment): commitment is ScheduleCommitment => commitment !== null);
+    if (!value || typeof value !== "object") {
+      continue;
+    }
+    const stored = value as StoredTermImport;
+    result[termId] = {
+      commitments: Array.isArray(stored.commitments)
+        ? stored.commitments
+            .map(parseCommitment)
+            .filter((commitment): commitment is ScheduleCommitment => commitment !== null)
+        : [],
+      appliedRanges: Array.isArray(stored.appliedRanges)
+        ? stored.appliedRanges.map(parseRange).filter((range): range is AvailabilityRange => range !== null)
+        : null,
+    };
   }
   return result;
 }
 
-export function writeStoredImports(value: Record<string, ScheduleCommitment[]>): void {
+export function writeStoredImports(value: Record<string, StoredTermImport>): void {
   writeJson(IMPORTS_KEY, value);
 }
 

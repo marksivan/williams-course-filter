@@ -135,6 +135,19 @@ describe("availability persistence", () => {
     await user.click(screen.getAllByRole("button", { name: "Division I" })[0]);
     expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
 
+    await user.click(screen.getAllByRole("button", { name: "DPE" })[0]);
+    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+
+    await user.click(screen.getAllByRole("button", { name: "Search departments" })[0]);
+    await user.click(screen.getAllByRole("option", { name: /CSCI/ })[0]);
+    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "title");
+    await user.selectOptions(screen.getByLabelText("Offerings per page"), "50");
+    await user.click(screen.getByRole("button", { name: "Calendar view" }));
+    await user.click(screen.getByRole("button", { name: "List view" }));
+    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+
     await user.click(screen.getByRole("button", { name: /Saved Courses/ }));
     await user.click(screen.getByRole("button", { name: "Find Courses" }));
     expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
@@ -166,17 +179,21 @@ describe("availability persistence", () => {
     });
     await user.upload(screen.getAllByLabelText("Schedule file")[0], file);
     expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    await user.click(screen.getAllByRole("button", { name: "Apply schedule" })[0]);
+    expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
 
     await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-winter");
     await waitFor(() => {
       expect(screen.getByText("AFR 100")).toBeInTheDocument();
     });
     expect(screen.queryByDisplayValue("CSCI 134")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Filtering by/)).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
     await waitFor(() => {
       expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
     });
+    expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
   });
 });
 
@@ -236,7 +253,7 @@ describe("time format", () => {
 
   it("switches course meeting times between 12-hour and 24-hour labels", async () => {
     const user = userEvent.setup();
-    renderApp();
+    const view = renderApp();
     await waitForCourses();
     await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
     await waitFor(() => {
@@ -248,6 +265,16 @@ describe("time format", () => {
     await user.click(within(toggle).getByRole("button", { name: "24h" }));
     expect(screen.getByText("Mon · 10:00–11:00")).toBeInTheDocument();
     expect(screen.queryByText("Mon · 10 AM–11 AM")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("Start time")[0]).toHaveValue("09:00");
+
+    view.unmount();
+    renderApp();
+    await waitForCourses();
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Mon · 10:00–11:00")).toBeInTheDocument();
     expect(screen.getAllByLabelText("Start time")[0]).toHaveValue("09:00");
   });
 });

@@ -10,6 +10,7 @@ interface AvailabilityPanelProps {
   draft: AvailabilityDraft;
   onDraftChange: (draft: AvailabilityDraft) => void;
   onRangesChange: (ranges: AvailabilityRange[]) => void;
+  onApplyAvailability: (ranges: AvailabilityRange[]) => void;
   onClearAvailability: () => void;
   commitments: ScheduleCommitment[];
   onCommitmentsChange: (commitments: ScheduleCommitment[]) => void;
@@ -21,6 +22,7 @@ export function AvailabilityPanel({
   draft,
   onDraftChange,
   onRangesChange,
+  onApplyAvailability,
   onClearAvailability,
   commitments,
   onCommitmentsChange,
@@ -83,7 +85,7 @@ export function AvailabilityPanel({
           <ScheduleUpload
             commitments={commitments}
             onCommitmentsChange={onCommitmentsChange}
-            onApplyAvailability={onRangesChange}
+            onApplyAvailability={onApplyAvailability}
             onClearImport={clearImport}
           />
         </div>

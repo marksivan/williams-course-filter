@@ -120,10 +120,8 @@ export default function App() {
         draft={draft}
         onDraftChange={setDraft}
         onRangesChange={setRanges}
-        onClearAvailability={() => {
-          setRanges([]);
-          availability.resetDraft();
-        }}
+        onApplyAvailability={availability.applyImportedAvailability}
+        onClearAvailability={availability.clearAvailability}
         commitments={commitments}
         onCommitmentsChange={setCommitments}
         onClearImport={availability.clearImport}
@@ -175,10 +173,8 @@ export default function App() {
               draft={draft}
               onDraftChange={setDraft}
               onRangesChange={setRanges}
-              onClearAvailability={() => {
-                setRanges([]);
-                availability.resetDraft();
-              }}
+              onApplyAvailability={availability.applyImportedAvailability}
+              onClearAvailability={availability.clearAvailability}
               commitments={commitments}
               onCommitmentsChange={setCommitments}
               onClearImport={availability.clearImport}

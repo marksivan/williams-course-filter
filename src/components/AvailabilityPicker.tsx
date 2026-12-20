@@ -210,7 +210,7 @@ export function AvailabilityPicker({
                 key={range.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm"
               >
-                <span className="text-ink">
+                <span className="min-w-0 whitespace-nowrap text-ink">
                   {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
                   {": "}
                   {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}
