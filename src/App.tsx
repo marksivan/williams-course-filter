@@ -10,6 +10,7 @@ import { ResultsToolbar } from "./components/ResultsToolbar";
 import { SavedCourses } from "./components/SavedCourses";
 import { SemesterSelect } from "./components/SemesterSelect";
 import { WeeklyCalendar } from "./components/WeeklyCalendar";
+import { useAvailability } from "./hooks/useAvailability";
 import { useCourseData } from "./hooks/useCourseData";
 import { useCourseSearch } from "./hooks/useCourseSearch";
 import { useSavedCourses } from "./hooks/useSavedCourses";
@@ -17,19 +18,20 @@ import { useTheme } from "./hooks/useTheme";
 import { splitMatchGroups } from "./lib/matchGroups";
 import { DEFAULT_PAGE_SIZE } from "./lib/pagination";
 import { DEFAULT_SORT, sortResults, type SortKey } from "./lib/sort";
-import type { CourseOffering, ScheduleCommitment } from "./types/course";
+import type { CourseOffering } from "./types/course";
 
 const STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 export default function App() {
   const { terms, selectedTermId, courses, updatedAt, loading, error, setSelectedTermId } =
     useCourseData();
-  const { ranges, setRanges, filters, setFilters, results } = useCourseSearch(courses);
+  const availability = useAvailability(selectedTermId);
+  const { ranges, setRanges, draft, setDraft, commitments, setCommitments } = availability;
+  const { filters, setFilters, results } = useCourseSearch(courses, ranges);
   const saved = useSavedCourses(selectedTermId, courses);
   const { theme, toggleTheme } = useTheme();
   const [view, setView] = useState<"search" | "saved">("search");
   const [resultsView, setResultsView] = useState<"list" | "calendar">("list");
-  const [commitments, setCommitments] = useState<ScheduleCommitment[]>([]);
   const [selectedOffering, setSelectedOffering] = useState<CourseOffering | null>(null);
   const [previewOffering, setPreviewOffering] = useState<CourseOffering | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>(DEFAULT_SORT);
@@ -115,9 +117,16 @@ export default function App() {
       </section>
       <AvailabilityPanel
         ranges={ranges}
+        draft={draft}
+        onDraftChange={setDraft}
         onRangesChange={setRanges}
+        onClearAvailability={() => {
+          setRanges([]);
+          availability.resetDraft();
+        }}
         commitments={commitments}
         onCommitmentsChange={setCommitments}
+        onClearImport={availability.clearImport}
       />
       <FilterPanel courses={courses} filters={filters} onChange={setFilters} />
     </div>
@@ -163,9 +172,16 @@ export default function App() {
             </section>
             <AvailabilityPanel
               ranges={ranges}
+              draft={draft}
+              onDraftChange={setDraft}
               onRangesChange={setRanges}
+              onClearAvailability={() => {
+                setRanges([]);
+                availability.resetDraft();
+              }}
               commitments={commitments}
               onCommitmentsChange={setCommitments}
+              onClearImport={availability.clearImport}
             />
           </div>
 

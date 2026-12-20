@@ -3,8 +3,7 @@ import { findMatches } from "../lib/matching";
 import type { AvailabilityRange, CourseFilters, CourseSection } from "../types/course";
 import { EMPTY_FILTERS } from "../types/course";
 
-export function useCourseSearch(courses: CourseSection[]) {
-  const [ranges, setRanges] = useState<AvailabilityRange[]>([]);
+export function useCourseSearch(courses: CourseSection[], ranges: AvailabilityRange[]) {
   const [filters, setFilters] = useState<CourseFilters>(EMPTY_FILTERS);
 
   const results = useMemo(
@@ -13,8 +12,6 @@ export function useCourseSearch(courses: CourseSection[]) {
   );
 
   return {
-    ranges,
-    setRanges,
     filters,
     setFilters,
     results,
