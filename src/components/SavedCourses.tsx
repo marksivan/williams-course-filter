@@ -7,11 +7,18 @@ interface SavedCoursesProps {
   conflicts: ScheduleConflict[];
   loading: boolean;
   onToggleSave: (offeringId: string) => void;
+  onFindCourses: () => void;
 }
 
-export function SavedCourses({ offerings, conflicts, loading, onToggleSave }: SavedCoursesProps) {
+export function SavedCourses({
+  offerings,
+  conflicts,
+  loading,
+  onToggleSave,
+  onFindCourses,
+}: SavedCoursesProps) {
   if (loading) {
-    return <p className="text-sm text-slate-600">Loading saved courses…</p>;
+    return <p className="text-sm text-muted">Loading saved courses…</p>;
   }
 
   const conflicted = new Set(
@@ -21,14 +28,14 @@ export function SavedCourses({ offerings, conflicts, loading, onToggleSave }: Sa
   return (
     <section>
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="text-base font-semibold text-slate-900">Saved courses</h2>
-        <p className="text-sm text-slate-600">
+        <h2 className="text-base font-semibold text-ink">Saved courses</h2>
+        <p className="text-sm text-muted">
           {offerings.length} saved {offerings.length === 1 ? "course" : "courses"}
         </p>
       </div>
 
       {conflicts.length > 0 && (
-        <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           <p className="font-medium">Schedule notes</p>
           <ul className="mt-1 list-disc pl-5">
             {conflicts.map((conflict) => (
@@ -43,11 +50,18 @@ export function SavedCourses({ offerings, conflicts, loading, onToggleSave }: Sa
       )}
 
       {offerings.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
-          No saved courses for this semester.
+        <div className="rounded-2xl border border-dashed border-line bg-card p-6 text-center">
+          <p className="text-sm text-muted">No saved courses for this semester.</p>
+          <button
+            type="button"
+            className="mt-3 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
+            onClick={onFindCourses}
+          >
+            Find courses
+          </button>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {offerings.map((offering) => (
             <CourseCard
               key={offering.id}

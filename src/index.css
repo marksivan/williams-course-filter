@@ -1,9 +1,21 @@
 @import "tailwindcss";
 
+@theme {
+  --color-williams: #580087;
+  --color-williams-secondary: #7535a0;
+  --color-williams-light: #ede9fe;
+  --color-page: #f6f7f9;
+  --color-card: #ffffff;
+  --color-ink: #111827;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --font-sans: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
 :root {
-  color: #1e293b;
-  background: #f8fafc;
-  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: #111827;
+  background: #f6f7f9;
+  font-family: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
 
 body {
@@ -17,6 +29,20 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid #4f0083;
+  outline: 2px solid #580087;
   outline-offset: 2px;
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
 }
