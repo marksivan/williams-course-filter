@@ -45,8 +45,9 @@ export function TimePicker({ label, minutes, onChange, ariaLabel }: TimePickerPr
       return;
     }
     updateListPosition();
-    const selected = optionRefs.current.get(minutes);
-    selected?.scrollIntoView?.({ block: "nearest" });
+    scrollOptionIntoList(minutes);
+    const frame = window.requestAnimationFrame(() => scrollOptionIntoList(minutes));
+    return () => window.cancelAnimationFrame(frame);
   }, [minutes, open, format]);
 
   useEffect(() => {
@@ -94,6 +95,16 @@ export function TimePicker({ label, minutes, onChange, ariaLabel }: TimePickerPr
     });
   }
 
+  function scrollOptionIntoList(optionMinutes: number) {
+    const list = listRef.current;
+    const option = optionRefs.current.get(optionMinutes);
+    if (!list || !option || list.clientHeight === 0) {
+      return;
+    }
+    const nextTop = option.offsetTop - list.clientHeight / 2 + option.clientHeight / 2;
+    list.scrollTop = Math.max(0, nextTop);
+  }
+
   function commit(value: string) {
     const parsed = parseDisplayTime(value, format);
     if (parsed === null) {
@@ -109,6 +120,7 @@ export function TimePicker({ label, minutes, onChange, ariaLabel }: TimePickerPr
   }
 
   function openList() {
+    updateListPosition();
     setActiveMinutes(minutes);
     setOpen(true);
   }
@@ -126,7 +138,7 @@ export function TimePicker({ label, minutes, onChange, ariaLabel }: TimePickerPr
     const nextIndex = Math.min(options.length - 1, Math.max(0, currentIndex + delta));
     const next = options[nextIndex];
     setActiveMinutes(next);
-    optionRefs.current.get(next)?.scrollIntoView?.({ block: "nearest" });
+    scrollOptionIntoList(next);
   }
 
   function onInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -151,14 +163,14 @@ export function TimePicker({ label, minutes, onChange, ariaLabel }: TimePickerPr
     if (event.key === "Home" && open) {
       event.preventDefault();
       setActiveMinutes(options[0]);
-      optionRefs.current.get(options[0])?.scrollIntoView?.({ block: "nearest" });
+      scrollOptionIntoList(options[0]);
       return;
     }
     if (event.key === "End" && open) {
       event.preventDefault();
       const last = options[options.length - 1];
       setActiveMinutes(last);
-      optionRefs.current.get(last)?.scrollIntoView?.({ block: "nearest" });
+      scrollOptionIntoList(last);
       return;
     }
     if (event.key === "Enter") {
