@@ -1,5 +1,6 @@
-import type { CourseSection, DayCode, Meeting } from "../types/course";
+import type { CourseOffering, CourseSection, DayCode, Meeting } from "../types/course";
 import { DAY_OPTIONS } from "../types/course";
+import { activeAliases } from "./crosslist";
 
 const DAY_LABELS = Object.fromEntries(DAY_OPTIONS.map((day) => [day.code, day.short])) as Record<
   DayCode,
@@ -26,9 +27,36 @@ export function courseCode(course: CourseSection): string {
   return `${course.subject} ${course.number}-${course.section}`;
 }
 
+export function offeringCode(offering: CourseOffering): string {
+  const aliases = activeAliases(offering);
+  const codes = aliases.map((alias) => `${alias.subject} ${alias.number}`);
+  const section = aliases[0]?.section ?? offering.representative.section;
+  return `${codes.join(" / ")}-${section}`;
+}
+
 export function consentLabel(consent: string): string {
   if (consent === "Inst") return "Instructor consent";
   if (consent === "Dept") return "Department consent";
   if (consent === "None") return "No consent required";
+  if (!consent || consent === "null") return "Consent TBA";
   return consent;
+}
+
+export function statusLabel(status: "confirmed" | "potential" | "available"): string {
+  if (status === "confirmed") return "Fits your times";
+  if (status === "potential") return "Potential match";
+  return "Available offering";
+}
+
+export function enrollmentTone(enrollment: string, consent: string): "open" | "closed" | "consent" | "neutral" {
+  if (enrollment === "Closed" || enrollment === "Cancelled") {
+    return "closed";
+  }
+  if (consent === "Inst" || consent === "Dept") {
+    return "consent";
+  }
+  if (enrollment === "Open") {
+    return "open";
+  }
+  return "neutral";
 }

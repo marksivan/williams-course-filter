@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { validateAvailabilityDraft } from "../lib/availability";
 import { formatMinutes, parseTimeInput, toTimeInputValue } from "../lib/time";
 import type { AvailabilityRange, DayCode } from "../types/course";
-import { DAY_OPTIONS } from "../types/course";
+import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
 
 interface AvailabilityPickerProps {
   ranges: AvailabilityRange[];
@@ -12,8 +13,8 @@ const DEFAULT_DAYS: DayCode[] = ["M", "T", "W", "R", "F"];
 
 export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps) {
   const [days, setDays] = useState<DayCode[]>([]);
-  const [start, setStart] = useState("14:00");
-  const [end, setEnd] = useState("17:00");
+  const [start, setStart] = useState(toTimeInputValue(DEFAULT_DAY_START));
+  const [end, setEnd] = useState(toTimeInputValue(DEFAULT_DAY_END));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,27 +22,25 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
     setDays((current) =>
       current.includes(day) ? current.filter((item) => item !== day) : [...current, day],
     );
+    setError(null);
   }
 
   function resetForm() {
     setDays([]);
-    setStart("14:00");
-    setEnd("17:00");
+    setStart(toTimeInputValue(DEFAULT_DAY_START));
+    setEnd(toTimeInputValue(DEFAULT_DAY_END));
     setEditingId(null);
     setError(null);
   }
 
   function saveRange() {
-    const startMinutes = parseTimeInput(start);
-    const endMinutes = parseTimeInput(end);
-    if (days.length === 0) {
-      setError("Select at least one day.");
+    const validationError = validateAvailabilityDraft(days, start, end);
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
-      setError("Choose an end time after the start time.");
-      return;
-    }
+    const startMinutes = parseTimeInput(start)!;
+    const endMinutes = parseTimeInput(end)!;
     const nextRange: AvailabilityRange = {
       id: editingId ?? crypto.randomUUID(),
       days: DEFAULT_DAYS.filter((day) => days.includes(day)),
@@ -65,27 +64,26 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Availability</h2>
+    <section className="rounded-lg border border-slate-200 bg-white p-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-slate-900">Availability</h2>
         {ranges.length > 0 && (
           <button
             type="button"
             className="text-sm font-medium text-[#4f0083] hover:underline"
-            onClick={() => onChange([])}
+            onClick={() => {
+              onChange([]);
+              resetForm();
+            }}
           >
             Clear times
           </button>
         )}
       </div>
-      <p className="mb-4 text-sm text-slate-600">
-        Add the times you can take class. A course matches only when every required meeting fits
-        inside these windows.
-      </p>
 
-      <fieldset className="mb-3">
-        <legend className="mb-2 text-sm font-medium text-slate-700">Days</legend>
-        <div className="flex flex-wrap gap-2">
+      <fieldset className="mb-2">
+        <legend className="mb-1 text-sm font-medium text-slate-700">Days</legend>
+        <div className="flex flex-wrap gap-1.5">
           {DAY_OPTIONS.map((day) => {
             const selected = days.includes(day.code);
             return (
@@ -93,10 +91,8 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
                 key={day.code}
                 type="button"
                 aria-pressed={selected}
-                className={`rounded-full px-3 py-1 text-sm font-medium ${
-                  selected
-                    ? "bg-[#4f0083] text-white"
-                    : "border border-slate-300 bg-white text-slate-700"
+                className={`rounded-full px-2.5 py-1 text-sm font-medium ${
+                  selected ? "bg-[#4f0083] text-white" : "border border-slate-300 bg-white text-slate-700"
                 }`}
                 onClick={() => toggleDay(day.code)}
               >
@@ -107,14 +103,17 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
         </div>
       </fieldset>
 
-      <div className="mb-3 grid grid-cols-2 gap-3">
+      <div className="mb-2 grid grid-cols-2 gap-2">
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-slate-700">Start</span>
           <input
             type="time"
             value={start}
-            onChange={(event) => setStart(event.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            onChange={(event) => {
+              setStart(event.target.value);
+              setError(null);
+            }}
+            className="w-full rounded-md border border-slate-300 px-2 py-1.5"
           />
         </label>
         <label className="block text-sm">
@@ -122,19 +121,26 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
           <input
             type="time"
             value={end}
-            onChange={(event) => setEnd(event.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            onChange={(event) => {
+              setEnd(event.target.value);
+              setError(null);
+            }}
+            className="w-full rounded-md border border-slate-300 px-2 py-1.5"
           />
         </label>
       </div>
 
-      {error && <p className="mb-3 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p className="mb-2 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={saveRange}
-          className="rounded-md bg-[#4f0083] px-4 py-2 text-sm font-medium text-white hover:bg-[#3d0066]"
+          className="rounded-md bg-[#4f0083] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#3d0066]"
         >
           {editingId ? "Save range" : "Add time range"}
         </button>
@@ -142,7 +148,7 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
           <button
             type="button"
             onClick={resetForm}
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
+            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
           >
             Cancel edit
           </button>
@@ -150,13 +156,13 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
       </div>
 
       {ranges.length === 0 ? (
-        <p className="text-sm text-slate-500">No time ranges yet. Results currently ignore meeting times.</p>
+        <p className="text-sm text-slate-500">No times selected. Results show available offerings.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-1.5">
           {ranges.map((range) => (
             <li
               key={range.id}
-              className="flex items-center justify-between gap-3 rounded-md bg-slate-50 px-3 py-2 text-sm"
+              className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-sm"
             >
               <span>
                 {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
