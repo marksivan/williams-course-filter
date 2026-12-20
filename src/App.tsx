@@ -51,14 +51,14 @@ export default function App() {
         onViewChange={setView}
       />
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <div className="space-y-3 lg:sticky lg:top-3 lg:self-start">
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           <section className="rounded-lg border border-slate-200 bg-white p-3">
             <SemesterSelect terms={terms} value={selectedTermId} onChange={setSelectedTermId} />
             <p className="mt-2 text-sm text-slate-600 lg:hidden">
               {loading
                 ? "Loading courses…"
                 : ranges.length === 0
-                  ? `${results.length} available offerings`
+                  ? `${results.length} offerings`
                   : `${results.length} matching courses`}
             </p>
           </section>
@@ -71,7 +71,7 @@ export default function App() {
           <FilterPanel courses={courses} filters={filters} onChange={setFilters} />
         </div>
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           {view === "search" && (
             <div className="flex gap-2">
               <button
@@ -105,7 +105,7 @@ export default function App() {
               onToggleSave={saved.toggle}
             />
           ) : resultsView === "calendar" ? (
-            <section className="rounded-lg border border-slate-200 bg-white p-3">
+            <section className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-3">
               <div className="mb-2 flex items-end justify-between gap-3">
                 <h2 className="text-base font-semibold">Weekly calendar</h2>
                 <p className="text-sm text-slate-600">

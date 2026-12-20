@@ -41,7 +41,7 @@ export function CourseResults({
 
   const countLabel = hasAvailability
     ? `${results.length} matching ${results.length === 1 ? "course" : "courses"}`
-    : `${results.length} available ${results.length === 1 ? "offering" : "offerings"}`;
+    : `${results.length} ${results.length === 1 ? "offering" : "offerings"}`;
 
   return (
     <section aria-live="polite">

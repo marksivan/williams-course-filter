@@ -54,8 +54,59 @@ function hourBounds(
     return { start: 8 * 60, end: 18 * 60 };
   }
   const start = Math.max(7 * 60, Math.floor(Math.min(...marks) / 60) * 60);
-  const end = Math.min(22 * 60, Math.ceil(Math.max(...marks) / 60) * 60);
+  const end = Math.min(22 * 60, Math.max(18 * 60, Math.ceil(Math.max(...marks) / 60) * 60));
   return { start, end: Math.max(end, start + 4 * 60) };
+}
+
+interface PlacedBlock {
+  id: string;
+  offeringId: string;
+  startMinutes: number;
+  endMinutes: number;
+  column: number;
+  columns: number;
+}
+
+function placeBlocks(
+  blocks: { id: string; offeringId: string; startMinutes: number; endMinutes: number }[],
+): PlacedBlock[] {
+  const sorted = [...blocks].sort(
+    (left, right) => left.startMinutes - right.startMinutes || left.endMinutes - right.endMinutes,
+  );
+  const placed: PlacedBlock[] = [];
+  let cluster: PlacedBlock[] = [];
+  let clusterEnd = -1;
+
+  function flush() {
+    const columns = Math.max(1, ...cluster.map((block) => block.column + 1));
+    for (const block of cluster) {
+      block.columns = columns;
+      placed.push(block);
+    }
+    cluster = [];
+    clusterEnd = -1;
+  }
+
+  for (const block of sorted) {
+    if (cluster.length > 0 && block.startMinutes >= clusterEnd) {
+      flush();
+    }
+    const used = new Set(
+      cluster
+        .filter((item) => item.endMinutes > block.startMinutes)
+        .map((item) => item.column),
+    );
+    let column = 0;
+    while (used.has(column)) {
+      column += 1;
+    }
+    cluster.push({ ...block, column, columns: 1 });
+    clusterEnd = Math.max(clusterEnd, block.endMinutes);
+  }
+  if (cluster.length > 0) {
+    flush();
+  }
+  return placed;
 }
 
 export function WeeklyCalendar({
@@ -75,7 +126,7 @@ export function WeeklyCalendar({
   const conflictedIds = new Set(conflicts.flatMap((conflict) => [conflict.leftId, conflict.rightId]));
 
   return (
-    <div className="overflow-x-auto">
+    <div className="max-w-full overflow-x-auto">
       <div
         className={`grid min-w-[36rem] grid-cols-[3rem_repeat(5,minmax(0,1fr))] ${compact ? "text-xs" : "text-sm"}`}
       >
@@ -123,34 +174,48 @@ export function WeeklyCalendar({
                   {commitment.title}
                 </div>
               ))}
-            {courses.flatMap((item) =>
-              requiredMeetings(item.offering.representative.meetings)
-                .filter(
-                  (meeting) =>
-                    meeting.days.includes(day.code as DayCode) &&
-                    meeting.startMinutes !== null &&
-                    meeting.endMinutes !== null,
-                )
-                .map((meeting, index) => {
-                  const conflicted = item.conflicted || conflictedIds.has(item.offering.id);
-                  return (
-                    <button
-                      key={`${item.offering.id}-${day.code}-${index}`}
-                      type="button"
-                      onClick={() => onSelectCourse?.(item.offering)}
-                      className={`absolute inset-x-1 overflow-hidden rounded px-1 text-left text-[11px] text-white ${
-                        conflicted ? "ring-2 ring-red-600" : ""
-                      }`}
-                      style={{
-                        ...blockStyle(meeting.startMinutes!, meeting.endMinutes!, start, span),
-                        background: colorFor(item.offering.id),
-                      }}
-                    >
-                      {offeringCode(item.offering)}
-                    </button>
-                  );
-                }),
-            )}
+            {placeBlocks(
+              courses.flatMap((item) =>
+                requiredMeetings(item.offering.representative.meetings)
+                  .filter(
+                    (meeting) =>
+                      meeting.days.includes(day.code as DayCode) &&
+                      meeting.startMinutes !== null &&
+                      meeting.endMinutes !== null,
+                  )
+                  .map((meeting, index) => ({
+                    id: `${item.offering.id}-${index}`,
+                    offeringId: item.offering.id,
+                    startMinutes: meeting.startMinutes!,
+                    endMinutes: meeting.endMinutes!,
+                  })),
+              ),
+            ).map((block) => {
+              const item = courses.find((course) => course.offering.id === block.offeringId);
+              if (!item) {
+                return null;
+              }
+              const conflicted = item.conflicted || conflictedIds.has(item.offering.id);
+              const width = `calc((100% - 0.5rem) / ${block.columns})`;
+              return (
+                <button
+                  key={`${block.id}-${day.code}`}
+                  type="button"
+                  onClick={() => onSelectCourse?.(item.offering)}
+                  className={`absolute overflow-hidden rounded px-1 text-left text-[11px] text-white ${
+                    conflicted ? "ring-2 ring-red-600" : ""
+                  }`}
+                  style={{
+                    ...blockStyle(block.startMinutes, block.endMinutes, start, span),
+                    left: `calc(0.25rem + ${block.column} * ${width})`,
+                    width,
+                    background: colorFor(item.offering.id),
+                  }}
+                >
+                  {offeringCode(item.offering)}
+                </button>
+              );
+            })}
           </div>
         ))}
       </div>
