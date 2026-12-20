@@ -7,7 +7,7 @@ import type { AvailabilityDraft } from "../lib/availabilityStorage";
 import { toTimeInputValue } from "../lib/time";
 import type { AvailabilityRange, DayCode } from "../types/course";
 import { DAY_OPTIONS } from "../types/course";
-import { TimeField } from "./TimeField";
+import { TimePicker } from "./TimePicker";
 
 interface AvailabilityPickerProps {
   ranges: AvailabilityRange[];
@@ -143,7 +143,7 @@ export function AvailabilityPicker({
       </div>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <TimeField
+        <TimePicker
           label="Start time"
           minutes={draft.startMinutes}
           onChange={(startMinutes) => {
@@ -151,7 +151,7 @@ export function AvailabilityPicker({
             setError(null);
           }}
         />
-        <TimeField
+        <TimePicker
           label="End time"
           minutes={draft.endMinutes}
           onChange={(endMinutes) => {

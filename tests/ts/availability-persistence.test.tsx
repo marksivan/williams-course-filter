@@ -110,14 +110,10 @@ describe("availability persistence", () => {
     const view = renderApp();
     await waitForCourses();
 
-    const start = screen.getAllByLabelText("Start time")[0];
-    const end = screen.getAllByLabelText("End time")[0];
-    await user.clear(start);
-    await user.type(start, "10:00 AM");
-    await user.tab();
-    await user.clear(end);
-    await user.type(end, "2:00 PM");
-    await user.tab();
+    await user.click(screen.getAllByRole("button", { name: "Choose start time" })[0]);
+    await user.click(screen.getByRole("option", { name: "10:00 AM" }));
+    await user.click(screen.getAllByRole("button", { name: "Choose end time" })[0]);
+    await user.click(screen.getByRole("option", { name: "2:00 PM" }));
     await user.click(screen.getAllByRole("button", { name: "Mon" })[0]);
     await user.click(screen.getAllByRole("button", { name: "Add time range" })[0]);
 
