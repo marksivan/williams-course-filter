@@ -1,41 +1,74 @@
 import type {
   AvailabilityRange,
   CourseFilters,
+  CourseOffering,
   CourseSection,
   MatchResult,
+  MatchStatus,
 } from "../types/course";
-import { mergeAvailability, meetingFitsAvailability, requiredMeetings } from "./availability";
-import { courseMatchesFilters } from "./filters";
+import {
+  meetingsHaveUnknownTime,
+  mergeAvailability,
+  meetingFitsAvailability,
+  requiredMeetings,
+  sectionsOverlap,
+} from "./availability";
+import { activeAliases, chooseRepresentative, groupOfferings } from "./crosslist";
+import { offeringMatchesFilters } from "./filters";
+
+function offeringMeetings(offering: CourseOffering) {
+  return chooseRepresentative(offering).meetings;
+}
 
 function sectionFits(
-  course: CourseSection,
+  offering: CourseOffering,
   ranges: AvailabilityRange[],
-): "confirmed" | "potential" | "none" {
-  if (course.cancelled) {
+): MatchStatus | "none" {
+  const course = chooseRepresentative(offering);
+  if (course.cancelled && activeAliases(offering).length === 0) {
     return "none";
   }
-  const meetings = requiredMeetings(course.meetings);
-  if (meetings.length === 0 || meetings.some((meeting) => meeting.tba)) {
+  const meetings = offeringMeetings(offering);
+  if (course.tba || meetingsHaveUnknownTime(meetings)) {
     return "potential";
   }
   if (ranges.length === 0) {
-    return "confirmed";
+    return "available";
   }
   const availability = mergeAvailability(ranges);
-  return meetings.every((meeting) => meetingFitsAvailability(meeting, availability))
+  return requiredMeetings(meetings).every((meeting) => meetingFitsAvailability(meeting, availability))
     ? "confirmed"
     : "none";
 }
 
-function relatedSecondaries(course: CourseSection, allCourses: CourseSection[]): CourseSection[] {
-  return allCourses.filter(
-    (candidate) =>
-      candidate.strm === course.strm &&
-      candidate.subject === course.subject &&
-      candidate.number === course.number &&
-      candidate.componentRole === "secondary" &&
-      !candidate.cancelled,
-  );
+function relatedSecondaries(
+  primary: CourseOffering,
+  offerings: CourseOffering[],
+): CourseOffering[] {
+  const primaryCourse = chooseRepresentative(primary);
+  const primaryIds = new Set(primary.aliases.map((alias) => `${alias.subject}:${alias.number}`));
+  return offerings.filter((candidate) => {
+    const course = chooseRepresentative(candidate);
+    if (course.componentRole !== "secondary") {
+      return false;
+    }
+    if (primaryCourse.crsid && course.crsid === primaryCourse.crsid) {
+      return true;
+    }
+    return candidate.aliases.some((alias) => primaryIds.has(`${alias.subject}:${alias.number}`));
+  });
+}
+
+function combinationIsUsable(
+  primary: CourseOffering,
+  secondary: CourseOffering,
+  ranges: AvailabilityRange[],
+): boolean {
+  const fit = sectionFits(secondary, ranges);
+  if (fit === "none" || fit === "potential") {
+    return false;
+  }
+  return !sectionsOverlap(offeringMeetings(primary), offeringMeetings(secondary));
 }
 
 export function findMatches(
@@ -43,30 +76,31 @@ export function findMatches(
   ranges: AvailabilityRange[],
   filters: CourseFilters,
 ): MatchResult[] {
+  const offerings = groupOfferings(courses);
   const results: MatchResult[] = [];
+  const showSecondary =
+    filters.courseType === "LAB" || filters.courseType === "CON" || filters.courseType === "LSN";
 
-  for (const course of courses) {
-    if (course.cancelled && filters.enrollment !== "Cancelled") {
+  for (const offering of offerings) {
+    if (!offeringMatchesFilters(offering, filters)) {
       continue;
     }
-    if (!courseMatchesFilters(course, filters)) {
-      continue;
-    }
 
-    const showSecondary = filters.courseType === "LAB" || filters.courseType === "CON" || filters.courseType === "LSN";
+    const course = chooseRepresentative(offering, filters.subjects);
     if (course.componentRole === "secondary" && !showSecondary) {
       continue;
     }
 
-    const fit = sectionFits(course, ranges);
+    const fit = sectionFits(offering, ranges);
     if (fit === "none") {
       continue;
     }
 
     if (course.requiresSecondary && course.componentRole === "primary") {
-      const secondaries = relatedSecondaries(course, courses);
+      const secondaries = relatedSecondaries(offering, offerings);
       if (secondaries.length === 0) {
         results.push({
+          offering,
           course,
           status: "potential",
           compatibleSecondaries: [],
@@ -75,28 +109,26 @@ export function findMatches(
         continue;
       }
 
-      const confirmedSecondaries = secondaries.filter(
-        (section) => sectionFits(section, ranges) === "confirmed",
-      );
-      const potentialSecondaries = secondaries.filter(
-        (section) => sectionFits(section, ranges) === "potential",
-      );
+      const usable = secondaries.filter((section) => combinationIsUsable(offering, section, ranges));
+      const unknown = secondaries.filter((section) => sectionFits(section, ranges) === "potential");
 
-      if (fit === "confirmed" && confirmedSecondaries.length > 0) {
+      if ((fit === "confirmed" || fit === "available") && usable.length > 0) {
         results.push({
+          offering,
           course,
-          status: "confirmed",
-          compatibleSecondaries: confirmedSecondaries,
+          status: fit,
+          compatibleSecondaries: usable,
           reasons: [],
         });
         continue;
       }
 
-      if (potentialSecondaries.length > 0 || fit === "potential") {
+      if (unknown.length > 0 || fit === "potential") {
         results.push({
+          offering,
           course,
           status: "potential",
-          compatibleSecondaries: [...confirmedSecondaries, ...potentialSecondaries],
+          compatibleSecondaries: [...usable, ...unknown],
           reasons: ["A required lab or conference time is TBA or could not be confirmed."],
         });
       }
@@ -104,22 +136,28 @@ export function findMatches(
     }
 
     results.push({
+      offering,
       course,
       status: fit,
       compatibleSecondaries: [],
       reasons:
         fit === "potential"
-          ? ["Meeting time is TBA, so this course is a potential match."]
+          ? [
+              course.sectionType === "TUT"
+                ? "Tutorial meeting time is TBA or arranged individually."
+                : "Meeting time is TBA, so this course is a potential match.",
+            ]
           : [],
     });
   }
 
-  return results.sort((a, b) => {
-    if (a.status !== b.status) {
-      return a.status === "confirmed" ? -1 : 1;
+  return results.sort((left, right) => {
+    const rank = { confirmed: 0, available: 1, potential: 2 };
+    if (left.status !== right.status) {
+      return rank[left.status] - rank[right.status];
     }
-    return `${a.course.subject} ${a.course.number} ${a.course.section}`.localeCompare(
-      `${b.course.subject} ${b.course.number} ${b.course.section}`,
+    return `${left.course.subject} ${left.course.number} ${left.course.section}`.localeCompare(
+      `${right.course.subject} ${right.course.number} ${right.course.section}`,
     );
   });
 }

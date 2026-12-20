@@ -8,6 +8,10 @@ export type ConsentRequirement = "None" | "Inst" | "Dept" | string;
 
 export type ComponentRole = "standalone" | "primary" | "secondary";
 
+export type Division = "I" | "II" | "III";
+
+export type MatchStatus = "confirmed" | "potential" | "available";
+
 export interface Meeting {
   days: DayCode[];
   dayCodes: string;
@@ -41,7 +45,7 @@ export interface CourseSection {
   shortTitle: string;
   instructors: string[];
   meetings: Meeting[];
-  division: "I" | "II" | "III" | null;
+  division: Division | null;
   requirements: {
     ws: boolean;
     dpe: boolean;
@@ -91,8 +95,8 @@ export interface AvailabilityRange {
 }
 
 export interface CourseFilters {
-  subject: string;
-  division: "" | "I" | "II" | "III";
+  subjects: string[];
+  divisions: Division[];
   ws: boolean;
   dpe: boolean;
   qfr: boolean;
@@ -102,16 +106,32 @@ export interface CourseFilters {
   keyword: string;
 }
 
+export interface CourseOffering {
+  id: string;
+  representative: CourseSection;
+  aliases: CourseSection[];
+}
+
 export interface MatchResult {
+  offering: CourseOffering;
   course: CourseSection;
-  status: "confirmed" | "potential";
-  compatibleSecondaries: CourseSection[];
+  status: MatchStatus;
+  compatibleSecondaries: CourseOffering[];
   reasons: string[];
 }
 
+export interface ScheduleCommitment {
+  id: string;
+  title: string;
+  days: DayCode[];
+  startMinutes: number;
+  endMinutes: number;
+  source: "ics" | "csv" | "manual";
+}
+
 export const EMPTY_FILTERS: CourseFilters = {
-  subject: "",
-  division: "",
+  subjects: [],
+  divisions: [],
   ws: false,
   dpe: false,
   qfr: false,
@@ -128,3 +148,6 @@ export const DAY_OPTIONS: { code: DayCode; label: string; short: string }[] = [
   { code: "R", label: "Thursday", short: "Thu" },
   { code: "F", label: "Friday", short: "Fri" },
 ];
+
+export const DEFAULT_DAY_START = 9 * 60;
+export const DEFAULT_DAY_END = 17 * 60;

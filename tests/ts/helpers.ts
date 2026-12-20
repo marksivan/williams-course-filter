@@ -30,7 +30,7 @@ export function course(partial: Partial<CourseSection> & Pick<CourseSection, "id
     consent: "None",
     classNumber: "1000",
     classroom: null,
-    crsid: "000001",
+    crsid: null,
     crossListed: [],
     url: "https://catalog.williams.edu/test/detail/?cn=100",
     cancelled: false,

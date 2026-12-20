@@ -30,6 +30,16 @@ describe("course matching", () => {
     expect(results[0].status).toBe("confirmed");
   });
 
+  it("does not treat offerings as confirmed matches when no availability is set", () => {
+    const results = findMatches(
+      [course({ id: "1", subject: "CSCI", number: "136" })],
+      [],
+      EMPTY_FILTERS,
+    );
+    expect(results).toHaveLength(1);
+    expect(results[0].status).toBe("available");
+  });
+
   it("requires every meeting day to fit the combined availability", () => {
     const results = findMatches(
       [
@@ -44,6 +54,25 @@ describe("course matching", () => {
       EMPTY_FILTERS,
     );
     expect(results).toHaveLength(1);
+  });
+
+  it("requires every required meeting to fit, including a second weekly meeting", () => {
+    const results = findMatches(
+      [
+        course({
+          id: "multi",
+          subject: "ARTH",
+          number: "261",
+          meetings: [
+            meeting({ days: ["M", "W"], startMinutes: 11 * 60, endMinutes: 12 * 60 + 15 }),
+            meeting({ days: ["M"], startMinutes: 19 * 60, endMinutes: 21 * 60 + 40 }),
+          ],
+        }),
+      ],
+      [range("day", ["M", "W"], 10 * 60, 13 * 60)],
+      EMPTY_FILTERS,
+    );
+    expect(results).toHaveLength(0);
   });
 
   it("accepts exact time boundaries", () => {
@@ -90,13 +119,14 @@ describe("course matching", () => {
     expect(results).toHaveLength(1);
   });
 
-  it("classifies TBA meetings as potential matches", () => {
+  it("classifies TBA meetings and tutorials as potential matches", () => {
     const results = findMatches(
       [
         course({
           id: "tba",
           subject: "AFR",
           number: "150",
+          sectionType: "TUT",
           tba: true,
           meetings: [meeting({ days: [], startMinutes: null, endMinutes: null, tba: true, raw: "TBA" })],
         }),
@@ -149,6 +179,7 @@ describe("course matching", () => {
       section: "03",
       sectionType: "LAB",
       componentRole: "secondary",
+      crsid: "lab-ok",
       meetings: [meeting({ days: ["W"], startMinutes: 13 * 60, endMinutes: 14 * 60 + 30 })],
     });
     const lateLab = course({
@@ -158,6 +189,7 @@ describe("course matching", () => {
       section: "04",
       sectionType: "LAB",
       componentRole: "secondary",
+      crsid: "lab-late",
       meetings: [meeting({ days: ["W"], startMinutes: 16 * 60, endMinutes: 17 * 60 + 30 })],
     });
 
@@ -167,7 +199,7 @@ describe("course matching", () => {
       EMPTY_FILTERS,
     );
     expect(matched).toHaveLength(1);
-    expect(matched[0].compatibleSecondaries.map((item) => item.id)).toEqual(["lab-ok"]);
+    expect(matched[0].compatibleSecondaries.map((item) => item.representative.id)).toEqual(["lab-ok"]);
 
     const unmatched = findMatches(
       [lecture, lateLab],
@@ -177,7 +209,7 @@ describe("course matching", () => {
     expect(unmatched).toHaveLength(0);
   });
 
-  it("applies academic filters in combination", () => {
+  it("applies multiple departments, divisions, and degree requirements together", () => {
     const courses = [
       course({
         id: "ws",
@@ -193,36 +225,68 @@ describe("course matching", () => {
         division: "III",
         requirements: { ws: false, dpe: false, qfr: true },
       }),
+      course({
+        id: "dpe",
+        subject: "AAS",
+        number: "125",
+        division: "II",
+        requirements: { ws: false, dpe: true, qfr: false },
+      }),
     ];
     const results = findMatches(courses, [], {
       ...EMPTY_FILTERS,
-      division: "III",
+      subjects: ["CSCI", "AAS"],
+      divisions: ["II", "III"],
       qfr: true,
-      subject: "CSCI",
     });
     expect(results.map((item) => item.course.id)).toEqual(["qfr"]);
   });
 
-  it("keeps cross-listed prefixes and their divisions", () => {
+  it("groups cross-listed aliases into one result and keeps each division", () => {
     const results = findMatches(
       [
         course({
+          id: "aas",
+          subject: "AAS",
+          number: "125",
+          division: "II",
+          crsid: "020935",
+          crossListed: [
+            { subject: "AAS", number: "125", division: "II", url: "https://catalog.williams.edu/aas/detail/?cn=125" },
+            { subject: "AMST", number: "125", division: "II", url: "https://catalog.williams.edu/amst/detail/?cn=125" },
+          ],
+        }),
+        course({
           id: "amst",
           subject: "AMST",
-          number: "151",
+          number: "125",
           division: "II",
+          crsid: "020935",
           crossListed: [
-            { subject: "AFR", number: "150", division: "II", url: "https://catalog.williams.edu/afr/detail/?cn=150" },
-            { subject: "AMST", number: "151", division: "II", url: "https://catalog.williams.edu/amst/detail/?cn=151" },
-            { subject: "REL", number: "150", division: "II", url: "https://catalog.williams.edu/rel/detail/?cn=150" },
+            { subject: "AAS", number: "125", division: "II", url: "https://catalog.williams.edu/aas/detail/?cn=125" },
+            { subject: "AMST", number: "125", division: "II", url: "https://catalog.williams.edu/amst/detail/?cn=125" },
           ],
         }),
       ],
       [],
-      { ...EMPTY_FILTERS, subject: "AFR" },
+      { ...EMPTY_FILTERS, subjects: ["AMST"] },
     );
     expect(results).toHaveLength(1);
-    expect(results[0].course.crossListed).toHaveLength(3);
+    expect(results[0].offering.aliases.map((alias) => alias.subject)).toEqual(["AAS", "AMST"]);
+    expect(results[0].course.subject).toBe("AMST");
+  });
+
+  it("keeps separate sections distinct from cross-listed aliases", () => {
+    const results = findMatches(
+      [
+        course({ id: "01-aas", subject: "AAS", number: "125", section: "01", crsid: "020935" }),
+        course({ id: "01-amst", subject: "AMST", number: "125", section: "01", crsid: "020935" }),
+        course({ id: "02-aas", subject: "AAS", number: "125", section: "02", crsid: "020935" }),
+      ],
+      [],
+      EMPTY_FILTERS,
+    );
+    expect(results).toHaveLength(2);
   });
 
   it("excludes cancelled courses by default", () => {

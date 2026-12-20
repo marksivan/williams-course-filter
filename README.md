@@ -1,6 +1,6 @@
 # Williams Course Finder
 
-Williams Course Finder helps Williams College students discover courses that fit their availability and academic requirements. Students choose a semester, add one or more time ranges, and optionally filter by department, division, WS/DPE/QFR, course type, enrollment, consent, or keyword.
+Williams Course Finder helps Williams College students discover courses that fit their availability and academic requirements. Students choose a semester, enter time ranges or import an ICS/CSV schedule, filter by one or more departments and divisions, save a shortlist, and compare courses in list or calendar view.
 
 The app is a static React site. Course filtering happens entirely in the browser. There is no backend server, database, or login.
 
@@ -25,16 +25,18 @@ npm run build
 
 ## Architecture
 
-- `src/components/` — semester selector, availability picker, filters, and results
-- `src/hooks/` — loading `terms.json` and semester datasets, plus live search state
-- `src/lib/` — availability merging, academic filters, and course matching
+- `src/components/` — semester selector, availability, schedule import, filters, results, saved courses, and weekly calendar
+- `src/hooks/` — loading `terms.json` and semester datasets, live search state, and saved-course persistence
+- `src/lib/` — availability merging, academic filters, cross-list grouping, course matching, and browser-only schedule import
 - `src/types/` — TypeScript interfaces for courses, terms, and filters
 - `scripts/` — Python scraper, parser, and JSON validator
 - `public/data/` — one JSON file per semester plus `terms.json`
 - `tests/` — Vitest and pytest coverage
 - `.github/workflows/` — CI, scheduled data refresh, and GitHub Pages deployment
 
-Meeting times are stored as integer minutes since midnight. A meeting fits an availability window when its start is at or after the window start, its end is at or before the window end, and the meeting day is included. Overlapping or adjacent windows on the same day are merged first. A course is a confirmed match only when every required recurring meeting fits the combined availability. Organizational meetings (`RORG`, `FORG`) are ignored. TBA times and unverified lab/conference requirements appear as potential matches.
+Meeting times are stored as integer minutes since midnight. A meeting fits an availability window when its start is at or after the window start, its end is at or before the window end, and the meeting day is included. Overlapping or adjacent windows on the same day are merged first. A course is a confirmed match only when every required recurring meeting fits the combined availability. Organizational meetings (`RORG`, `FORG`) are ignored. TBA times, tutorials with unknown meeting times, and unverified lab/conference requirements appear as potential matches. Cross-listed prefixes that share a catalog `crsid` and section are shown as one offering, with each prefix and division preserved. When no availability is set, results are labeled as available offerings rather than confirmed matches.
+
+Schedule import accepts ICS and CSV files and parses them in the browser. The importer is organized so PDF or screenshot parsers can be added later. Saved courses stay in `localStorage` and are stored separately for each semester.
 
 ## Data sources
 

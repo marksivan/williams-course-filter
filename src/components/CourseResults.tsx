@@ -5,14 +5,31 @@ interface CourseResultsProps {
   results: MatchResult[];
   loading: boolean;
   error: string | null;
+  hasAvailability: boolean;
+  savedIds: string[];
+  conflictedIds: Set<string>;
+  onToggleSave: (offeringId: string) => void;
 }
 
-export function CourseResults({ results, loading, error }: CourseResultsProps) {
+export function CourseResults({
+  results,
+  loading,
+  error,
+  hasAvailability,
+  savedIds,
+  conflictedIds,
+  onToggleSave,
+}: CourseResultsProps) {
   const confirmed = results.filter((result) => result.status === "confirmed");
+  const available = results.filter((result) => result.status === "available");
   const potential = results.filter((result) => result.status === "potential");
 
   if (loading) {
-    return <p className="text-sm text-slate-600">Loading courses…</p>;
+    return (
+      <p className="rounded-lg border border-slate-200 bg-white px-3 py-4 text-sm text-slate-600" role="status">
+        Loading courses…
+      </p>
+    );
   }
   if (error) {
     return (
@@ -22,46 +39,73 @@ export function CourseResults({ results, loading, error }: CourseResultsProps) {
     );
   }
 
+  const countLabel = hasAvailability
+    ? `${results.length} matching ${results.length === 1 ? "course" : "courses"}`
+    : `${results.length} ${results.length === 1 ? "offering" : "offerings"}`;
+
   return (
     <section aria-live="polite">
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Results</h2>
-        <p className="text-sm text-slate-600">
-          {results.length} matching {results.length === 1 ? "course" : "courses"}
-        </p>
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <h2 className="text-base font-semibold text-slate-900">
+          {hasAvailability ? "Results" : "Available offerings"}
+        </h2>
+        <p className="text-sm text-slate-600">{countLabel}</p>
       </div>
 
       {results.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-          No courses match the current semester, availability, and filters. Try widening a time
-          range or clearing a filter.
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
+          No courses match this semester, availability, and filters.
         </div>
       ) : (
-        <div className="space-y-6">
-          {confirmed.length > 0 && (
-            <div className="space-y-3">
-              {potential.length > 0 && (
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-                  Confirmed matches
-                </h3>
-              )}
-              {confirmed.map((result) => (
-                <CourseCard key={result.course.id} result={result} />
-              ))}
-            </div>
-          )}
-          {potential.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-                Potential matches
-              </h3>
-              {potential.map((result) => (
-                <CourseCard key={result.course.id} result={result} />
-              ))}
-            </div>
-          )}
+        <div className="space-y-4">
+          <ResultGroup
+            title={hasAvailability ? "Courses that fit your times" : ""}
+            results={hasAvailability ? confirmed : available}
+            savedIds={savedIds}
+            conflictedIds={conflictedIds}
+            onToggleSave={onToggleSave}
+          />
+          <ResultGroup
+            title="Potential matches"
+            results={potential}
+            savedIds={savedIds}
+            conflictedIds={conflictedIds}
+            onToggleSave={onToggleSave}
+          />
         </div>
       )}
     </section>
+  );
+}
+
+function ResultGroup({
+  title,
+  results,
+  savedIds,
+  conflictedIds,
+  onToggleSave,
+}: {
+  title: string;
+  results: MatchResult[];
+  savedIds: string[];
+  conflictedIds: Set<string>;
+  onToggleSave: (offeringId: string) => void;
+}) {
+  if (results.length === 0) {
+    return null;
+  }
+  return (
+    <div className="space-y-2">
+      {title && <h3 className="text-sm font-semibold text-slate-600">{title}</h3>}
+      {results.map((result) => (
+        <CourseCard
+          key={result.offering.id}
+          result={result}
+          saved={savedIds.includes(result.offering.id)}
+          conflicted={conflictedIds.has(result.offering.id)}
+          onToggleSave={() => onToggleSave(result.offering.id)}
+        />
+      ))}
+    </div>
   );
 }
