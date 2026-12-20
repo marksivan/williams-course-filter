@@ -50,6 +50,8 @@ function ResultsHarness({
         loading={false}
         error={null}
         hasAvailability={false}
+        excludeUnknownTimes={false}
+        onExcludeUnknownTimesChange={() => undefined}
         resetKey={resetKey}
         savedIds={[]}
         conflictedIds={new Set()}

@@ -85,10 +85,10 @@ export function FilterPanel({ courses, filters, onChange }: FilterPanelProps) {
         {count > 0 && (
           <button
             type="button"
-            className="text-sm font-medium text-williams hover:text-williams-secondary"
+            className="text-sm font-medium text-williams-text hover:text-williams-secondary"
             onClick={() => onChange({ ...EMPTY_FILTERS, keyword: filters.keyword })}
           >
-            Reset all
+            Reset filters
           </button>
         )}
       </div>
@@ -112,7 +112,7 @@ export function FilterPanel({ courses, filters, onChange }: FilterPanelProps) {
                   aria-pressed={selected}
                   className={`rounded-lg px-2 py-2 text-sm font-medium ${
                     selected
-                      ? "bg-williams-light text-williams"
+                      ? "border border-williams bg-williams-light text-williams-text"
                       : "border border-line bg-card text-muted hover:text-ink"
                   }`}
                   onClick={() => update("divisions", toggleValue(filters.divisions, division))}
@@ -142,7 +142,7 @@ export function FilterPanel({ courses, filters, onChange }: FilterPanelProps) {
                   aria-pressed={selected}
                   className={`rounded-full px-3 py-1.5 text-sm font-medium ${
                     selected
-                      ? "bg-williams-light text-williams"
+                      ? "border border-williams bg-williams-light text-williams-text"
                       : "border border-line text-muted hover:text-ink"
                   }`}
                   onClick={() => update(key, !selected)}
@@ -162,6 +162,7 @@ export function FilterPanel({ courses, filters, onChange }: FilterPanelProps) {
             onClick={() => setAdvancedOpen((current) => !current)}
           >
             Advanced filters
+            {advancedChips.length > 0 ? ` (${advancedChips.length})` : ""}
             <ChevronDown
               className={`h-4 w-4 text-muted ${advancedOpen ? "rotate-180" : ""}`}
               aria-hidden="true"

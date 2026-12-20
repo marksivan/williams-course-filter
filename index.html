@@ -15,6 +15,15 @@
       rel="stylesheet"
     />
     <title>Williams Course Finder</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("williams-course-finder-theme");
+          var dark = stored === "dark" || (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+        } catch (error) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

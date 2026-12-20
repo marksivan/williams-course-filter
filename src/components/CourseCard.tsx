@@ -1,5 +1,6 @@
 import { Bookmark, CalendarDays, ChevronDown, Clock, ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { meetingsHaveUnknownTime } from "../lib/availability";
 import { activeAliases } from "../lib/crosslist";
 import {
   consentLabel,
@@ -10,7 +11,6 @@ import {
   formatMeetingTime,
   offeringCode,
   offeringIdentifier,
-  statusLabel,
 } from "../lib/format";
 import type { MatchResult, Meeting } from "../types/course";
 
@@ -34,6 +34,7 @@ export function CourseCard({
   const [expanded, setExpanded] = useState(false);
   const enrollment = enrollmentTone(course.enrollment);
   const consent = consentTone(course.consent);
+  const unknownTime = course.tba || meetingsHaveUnknownTime(course.meetings);
   const divisions = [
     ...new Set(
       aliases.flatMap((alias) => [
@@ -50,16 +51,22 @@ export function CourseCard({
     }),
     { ws: false, dpe: false, qfr: false },
   );
+  const knownMeetings = course.meetings.filter(
+    (meeting) => !meeting.tba && meeting.startMinutes !== null && meeting.endMinutes !== null,
+  );
 
   return (
     <article
-      className={`rounded-2xl border bg-card p-4 ${conflicted ? "border-red-300" : "border-line"}`}
+      className={`rounded-2xl border bg-card p-3 hover:border-williams-secondary ${
+        conflicted ? "border-closed" : "border-line"
+      }`}
       onMouseEnter={onPreview}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <p className="text-sm font-semibold text-williams">{offeringIdentifier(offering)}</p>
+          <p className="text-sm font-semibold text-williams-text">{offeringIdentifier(offering)}</p>
           <ToneBadge tone={enrollment}>{String(course.enrollment || "TBA")}</ToneBadge>
+          {unknownTime && <ToneBadge tone="neutral">Time TBA</ToneBadge>}
         </div>
         <button
           type="button"
@@ -67,35 +74,29 @@ export function CourseCard({
           aria-label={saved ? "Remove from saved courses" : "Save course"}
           onClick={onToggleSave}
           className={`rounded-lg p-1.5 ${
-            saved ? "text-williams" : "text-muted hover:bg-page hover:text-williams"
+            saved ? "text-williams-text" : "text-muted hover:bg-page hover:text-williams-text"
           }`}
         >
           <Bookmark className="h-5 w-5" fill={saved ? "currentColor" : "none"} aria-hidden="true" />
         </button>
       </div>
 
-      <h3 className="mt-2 text-lg font-semibold leading-snug text-ink">{course.title}</h3>
-      <p className="mt-1 text-sm text-muted">
+      <h3 className="mt-1.5 text-lg font-semibold leading-snug text-ink">{course.title}</h3>
+      <p className="mt-0.5 text-sm text-muted">
         {course.instructors.length > 0 ? course.instructors.join(", ") : "Instructor TBA"}
         {" · "}
         {courseTypeLabel(course.sectionType)}
-        {status !== "available" && (
-          <>
-            {" · "}
-            <span className={status === "potential" ? "text-amber-800" : "text-emerald-800"}>
-              {statusLabel(status)}
-            </span>
-          </>
-        )}
       </p>
 
-      <ul className="mt-3 space-y-1.5">
-        {course.meetings.map((meeting, index) => (
-          <MeetingRow key={`${course.id}-meeting-${index}`} meeting={meeting} index={index} />
-        ))}
-      </ul>
+      {knownMeetings.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {knownMeetings.map((meeting, index) => (
+            <MeetingRow key={`${course.id}-meeting-${index}`} meeting={meeting} index={index} />
+          ))}
+        </ul>
+      )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {divisions.map((division) => (
           <Badge key={division}>Division {division}</Badge>
         ))}
@@ -109,7 +110,7 @@ export function CourseCard({
               href={course.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm font-medium text-williams hover:text-williams-secondary"
+              className="inline-flex items-center gap-1 text-sm font-medium text-williams-text hover:text-williams-secondary"
             >
               Course details
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -117,7 +118,7 @@ export function CourseCard({
           )}
           <button
             type="button"
-            className="inline-flex items-center gap-1 text-sm font-medium text-williams hover:text-williams-secondary"
+            className="inline-flex items-center gap-1 text-sm font-medium text-williams-text hover:text-williams-secondary"
             aria-expanded={expanded}
             onClick={() => setExpanded((current) => !current)}
           >
@@ -127,11 +128,13 @@ export function CourseCard({
         </span>
       </div>
 
-      {reasons.length > 0 && <p className="mt-2 text-sm text-amber-800">{reasons[0]}</p>}
-      {conflicted && <p className="mt-2 text-sm text-red-700">Conflicts with another saved course.</p>}
+      {(unknownTime || status === "potential") && reasons[0] && (
+        <p className="mt-1.5 text-sm text-muted">{conciseReason(reasons[0])}</p>
+      )}
+      {conflicted && <p className="mt-1.5 text-sm text-closed">Conflicts with another saved course.</p>}
 
       {expanded && (
-        <div className="mt-3 space-y-2 border-t border-line pt-3 text-sm text-muted">
+        <div className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-muted">
           {aliases.map((alias) => (
             <p key={alias.id}>
               {alias.subject} {alias.number}
@@ -142,7 +145,7 @@ export function CourseCard({
                 href={alias.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-williams hover:text-williams-secondary"
+                className="inline-flex items-center gap-1 font-medium text-williams-text hover:text-williams-secondary"
               >
                 Official catalog
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -185,6 +188,16 @@ export function CourseCard({
   );
 }
 
+function conciseReason(reason: string): string {
+  if (reason.includes("Tutorial")) {
+    return "Tutorial time is arranged individually.";
+  }
+  if (reason.includes("lab or conference")) {
+    return "A required lab or conference time is unconfirmed.";
+  }
+  return "Meeting time has not been confirmed.";
+}
+
 function MeetingRow({ meeting, index }: { meeting: Meeting; index: number }) {
   const Icon = index === 0 ? CalendarDays : Clock;
   const organizational = meeting.kind === "organizational" ? " · Organizational" : "";
@@ -213,10 +226,10 @@ function ToneBadge({
   children: ReactNode;
 }) {
   const classes = {
-    open: "bg-emerald-50 text-emerald-800",
-    closed: "bg-red-50 text-red-800",
-    consent: "bg-amber-50 text-amber-900",
-    neutral: "bg-page text-muted",
+    open: "bg-open-bg text-open",
+    closed: "bg-closed-bg text-closed",
+    consent: "bg-consent-bg text-consent",
+    neutral: "bg-unknown-bg text-unknown",
   }[tone];
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${classes}`}>{children}</span>;
 }

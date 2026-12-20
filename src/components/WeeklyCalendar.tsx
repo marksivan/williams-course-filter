@@ -26,12 +26,10 @@ interface WeeklyCalendarProps {
 }
 
 const COURSE_COLORS = [
-  { background: "#EDE9FE", color: "#580087" },
-  { background: "#DBEAFE", color: "#1E3A8A" },
-  { background: "#D1FAE5", color: "#065F46" },
-  { background: "#FEF3C7", color: "#92400E" },
-  { background: "#FCE7F3", color: "#9D174D" },
-  { background: "#E0E7FF", color: "#3730A3" },
+  { background: "#E4D5F7", color: "#552489" },
+  { background: "#D0E0F6", color: "#24538B" },
+  { background: "#C6EBDD", color: "#185C48" },
+  { background: "#FDE8C8", color: "#92400E" },
 ];
 
 function colorFor(id: string) {
@@ -132,7 +130,9 @@ export function WeeklyCalendar({
   for (let minute = start; minute <= end; minute += 60) {
     hours.push(minute);
   }
-  const conflictedIds = new Set(conflicts.flatMap((conflict) => [conflict.leftId, conflict.rightId]));
+  const conflictedIds = new Set(
+    conflicts.filter((conflict) => !conflict.uncertain).flatMap((conflict) => [conflict.leftId, conflict.rightId]),
+  );
   const height = compact ? 280 : 560;
 
   return (
@@ -170,7 +170,7 @@ export function WeeklyCalendar({
               {hours.map((minute) => (
                 <div
                   key={`${day.code}-${minute}`}
-                  className="absolute inset-x-0 border-t border-line"
+                  className="absolute inset-x-0 border-t border-line/70"
                   style={{ top: `${((minute - start) / span) * 100}%` }}
                 />
               ))}
@@ -179,7 +179,7 @@ export function WeeklyCalendar({
                 .map((range) => (
                   <div
                     key={`${range.id}-${day.code}`}
-                    className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-williams-secondary bg-williams-light/70 px-1 text-[11px] text-williams"
+                    className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-williams bg-williams-light/50 px-1 text-[11px] text-williams-text"
                     style={blockStyle(range.startMinutes, range.endMinutes, start, span)}
                   >
                     Available
@@ -190,7 +190,7 @@ export function WeeklyCalendar({
                 .map((commitment) => (
                   <div
                     key={`${commitment.id}-${day.code}`}
-                    className="absolute inset-x-1 overflow-hidden rounded-md border border-slate-300 bg-slate-100 px-1 text-[11px] text-slate-700"
+                    className="absolute inset-x-1 overflow-hidden rounded-md border border-line bg-commitment-bg px-1 text-[11px] text-commitment"
                     style={blockStyle(commitment.startMinutes, commitment.endMinutes, start, span)}
                     title={commitment.title}
                   >
@@ -230,7 +230,7 @@ export function WeeklyCalendar({
                     type="button"
                     onClick={() => onSelectCourse?.(item.offering)}
                     className={`absolute overflow-hidden rounded-md px-1 text-left text-[11px] ${
-                      conflicted ? "ring-2 ring-red-500" : ""
+                      conflicted ? "ring-2 ring-closed" : ""
                     } ${item.preview ? "border border-dashed border-williams" : ""} ${
                       selectedOfferingId === item.offering.id ? "ring-2 ring-williams" : ""
                     }`}
@@ -256,19 +256,19 @@ export function WeeklyCalendar({
 
       <ul className="mt-3 flex flex-wrap gap-3 text-xs text-muted">
         <li className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm bg-williams-light" />
+          <span className="h-3 w-3 rounded-sm" style={{ background: "#E4D5F7" }} />
           Saved course
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border border-slate-300 bg-slate-100" />
+          <span className="h-3 w-3 rounded-sm border border-line bg-commitment-bg" />
           Imported commitment
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border border-dashed border-williams-secondary bg-williams-light" />
+          <span className="h-3 w-3 rounded-sm border border-dashed border-williams bg-williams-light" />
           Available time
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm ring-2 ring-red-500" />
+          <span className="h-3 w-3 rounded-sm ring-2 ring-closed" />
           Conflict
         </li>
         <li className="flex items-center gap-1.5">
