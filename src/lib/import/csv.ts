@@ -86,6 +86,6 @@ export function parseCsvSchedule(contents: string): ScheduleParseResult {
 export const csvParser: ScheduleParser = {
   kind: "csv",
   canParse: (fileName, mimeType) =>
-    fileName.toLowerCase().endsWith(".csv") || mimeType.includes("csv") || mimeType === "text/plain",
+    fileName.toLowerCase().endsWith(".csv") || mimeType.includes("csv"),
   parse: parseCsvSchedule,
 };

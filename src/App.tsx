@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
-import { AvailabilityPicker } from "./components/AvailabilityPicker";
+import { AvailabilityCard } from "./components/AvailabilityCard";
 import { CourseResults } from "./components/CourseResults";
 import { FilterPanel } from "./components/FilterPanel";
 import { Header } from "./components/Header";
 import { SavedCourses } from "./components/SavedCourses";
-import { ScheduleImport } from "./components/ScheduleImport";
 import { SemesterSelect } from "./components/SemesterSelect";
 import { WeeklyCalendar } from "./components/WeeklyCalendar";
 import { useCourseData } from "./hooks/useCourseData";
@@ -62,11 +61,11 @@ export default function App() {
                   : `${results.length} matching courses`}
             </p>
           </section>
-          <AvailabilityPicker ranges={ranges} onChange={setRanges} />
-          <ScheduleImport
+          <AvailabilityCard
+            ranges={ranges}
+            onRangesChange={setRanges}
             commitments={commitments}
             onCommitmentsChange={setCommitments}
-            onApplyAvailability={setRanges}
           />
           <FilterPanel courses={courses} filters={filters} onChange={setFilters} />
         </div>
@@ -144,6 +143,7 @@ export default function App() {
               loading={loading}
               error={error}
               hasAvailability={ranges.length > 0}
+              resetKey={`${selectedTermId}|${JSON.stringify(ranges)}|${JSON.stringify(filters)}`}
               savedIds={saved.savedIds}
               conflictedIds={conflictedIds}
               onToggleSave={saved.toggle}

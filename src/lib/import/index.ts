@@ -13,13 +13,17 @@ export function parserForFile(fileName: string, mimeType = ""): ScheduleParser |
 }
 
 export function parseScheduleFile(fileName: string, contents: string, mimeType = ""): ScheduleParseResult {
+  if (!contents.trim()) {
+    return {
+      commitments: [],
+      warnings: ["The file is empty."],
+    };
+  }
   const parser = parserForFile(fileName, mimeType);
   if (!parser) {
     return {
       commitments: [],
-      warnings: [
-        "This file type is not supported yet. Import an ICS or CSV schedule. Screenshot and PDF import can be added later.",
-      ],
+      warnings: ["Unsupported file type. Import an ICS or CSV schedule."],
     };
   }
   return parser.parse(contents);

@@ -41,6 +41,18 @@ describe("schedule import", () => {
   it("keeps unsupported screenshot and PDF imports out of the current parsers", () => {
     const parsed = parseScheduleFile("schedule.pdf", "%PDF", "application/pdf");
     expect(parsed.commitments).toHaveLength(0);
-    expect(parsed.warnings[0]).toMatch(/ICS or CSV/);
+    expect(parsed.warnings[0]).toMatch(/Unsupported file type/);
+    expect(parseScheduleFile("notes.txt", "hello", "text/plain").warnings[0]).toMatch(/Unsupported file type/);
+  });
+
+  it("rejects empty and malformed schedule files", () => {
+    expect(parseScheduleFile("empty.csv", "   ", "text/csv").warnings[0]).toBe("The file is empty.");
+    const malformed = parseScheduleFile(
+      "bad.csv",
+      "title,days,start,end\nBroken class,Nope,later,sooner",
+      "text/csv",
+    );
+    expect(malformed.commitments).toHaveLength(0);
+    expect(malformed.warnings.length).toBeGreaterThan(0);
   });
 });

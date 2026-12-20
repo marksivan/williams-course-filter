@@ -7,11 +7,12 @@ import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course
 interface AvailabilityPickerProps {
   ranges: AvailabilityRange[];
   onChange: (ranges: AvailabilityRange[]) => void;
+  embedded?: boolean;
 }
 
 const DEFAULT_DAYS: DayCode[] = ["M", "T", "W", "R", "F"];
 
-export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps) {
+export function AvailabilityPicker({ ranges, onChange, embedded = false }: AvailabilityPickerProps) {
   const [days, setDays] = useState<DayCode[]>([]);
   const [start, setStart] = useState(toTimeInputValue(DEFAULT_DAY_START));
   const [end, setEnd] = useState(toTimeInputValue(DEFAULT_DAY_END));
@@ -64,13 +65,13 @@ export function AvailabilityPicker({ ranges, onChange }: AvailabilityPickerProps
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-3">
+    <section className={embedded ? "" : "rounded-lg border border-slate-200 bg-white p-3"}>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-slate-900">Availability</h2>
+        {!embedded && <h2 className="text-base font-semibold text-slate-900">Availability</h2>}
         {ranges.length > 0 && (
           <button
             type="button"
-            className="text-sm font-medium text-[#4f0083] hover:underline"
+            className="ml-auto text-sm font-medium text-[#4f0083] hover:underline"
             onClick={() => {
               onChange([]);
               resetForm();
