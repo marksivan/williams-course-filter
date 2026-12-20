@@ -1,5 +1,6 @@
 import { csvParser } from "./csv";
-import { icsParser } from "./ics";
+import { icsParser, parseIcsSchedule } from "./ics";
+import type { IcsImportOptions } from "./icsOptions";
 import type { ScheduleParseResult, ScheduleParser, ScheduleSourceKind } from "./types";
 
 const parsers: ScheduleParser[] = [icsParser, csvParser];
@@ -12,7 +13,12 @@ export function parserForFile(fileName: string, mimeType = ""): ScheduleParser |
   return parsers.find((parser) => parser.canParse(fileName, mimeType)) ?? null;
 }
 
-export function parseScheduleFile(fileName: string, contents: string, mimeType = ""): ScheduleParseResult {
+export function parseScheduleFile(
+  fileName: string,
+  contents: string,
+  mimeType = "",
+  icsOptions?: IcsImportOptions,
+): ScheduleParseResult {
   if (!contents.trim()) {
     return {
       commitments: [],
@@ -26,8 +32,14 @@ export function parseScheduleFile(fileName: string, contents: string, mimeType =
       warnings: ["Unsupported file type. Import an ICS or CSV schedule."],
     };
   }
+  if (parser.kind === "ics" && icsOptions) {
+    return parseIcsSchedule(contents, icsOptions);
+  }
   return parser.parse(contents);
 }
 
 export { freeTimeFromCommitments } from "./freeTime";
+export { parseIcsSchedule, suggestReferenceWeekStart } from "./ics";
+export type { IcsImportMode, IcsImportOptions } from "./icsOptions";
+export { ICS_IMPORT_MODES } from "./icsOptions";
 export type { DailyHours, ScheduleParseResult, ScheduleSourceKind } from "./types";

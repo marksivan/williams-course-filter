@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ImportedScheduleMeta, PreviousImportedSchedule } from "../hooks/useAvailability";
 import type { AvailabilityDraft } from "../lib/availabilityStorage";
+import type { IcsImportOptions } from "../lib/import";
 import type { AvailabilityRange, ScheduleCommitment } from "../types/course";
 import { AvailabilityPicker } from "./AvailabilityPicker";
 import { ScheduleUpload } from "./ScheduleUpload";
@@ -22,8 +23,13 @@ interface AvailabilityPanelProps {
     filename: string;
     source: "ics" | "csv";
     commitments: ScheduleCommitment[];
+    importMode?: ImportedScheduleMeta["importMode"];
+    referenceWeekStart?: string;
+    excludeOneTime?: boolean;
+    icsContents?: string;
   }) => void;
   onImportHoursChange: (dayStartMinutes: number, dayEndMinutes: number) => void;
+  onImportOptionsChange: (options: IcsImportOptions) => void;
   onReuseSchedule: () => void;
   onClearImport: () => void;
 }
@@ -42,6 +48,7 @@ export function AvailabilityPanel({
   onCommitmentsChange,
   onSaveImport,
   onImportHoursChange,
+  onImportOptionsChange,
   onReuseSchedule,
   onClearImport,
 }: AvailabilityPanelProps) {
@@ -107,6 +114,7 @@ export function AvailabilityPanel({
             onCommitmentsChange={onCommitmentsChange}
             onSaveImport={onSaveImport}
             onImportHoursChange={onImportHoursChange}
+            onImportOptionsChange={onImportOptionsChange}
             onReuseSchedule={onReuseSchedule}
             onApplyAvailability={onApplyAvailability}
             onClearImport={clearImport}
