@@ -20,6 +20,13 @@ describe("catalog accuracy", () => {
     expect(csci?.classNumber).toBe("1110");
     expect(csci?.requiresSecondary).toBe(true);
 
+    const math = fall.courses.find((course) => course.id === "1271-MATH-150-01");
+    expect(math?.title).toBe("Multivariable Calculus");
+    expect(math?.instructors).toEqual(["Christina Athanasouli"]);
+    expect(math?.meetings[0]?.raw).toContain("MWF 9:00 am - 9:50 am Clark Hall 105");
+    expect(math?.classNumber).toBe("1252");
+    expect(math?.enrollment).toBe("Open");
+
     const aas = fall.courses.find((course) => course.id === "1271-AAS-125-01");
     expect(aas?.title).toBe("Introduction to Asian American Studies");
     expect(aas?.enrollment).toBe("Closed");

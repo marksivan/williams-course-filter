@@ -137,10 +137,12 @@ export function WeeklyCalendar({
           </div>
         ))}
         <div className="relative" style={{ height: compact ? 280 : 520 }}>
-          {hours.map((minute) => (
+            {hours.map((minute) => (
             <div
               key={minute}
-              className="absolute right-1 -translate-y-1/2 text-[11px] text-slate-500"
+              className={`absolute right-1 text-[11px] text-slate-500 ${
+                minute === end ? "-translate-y-full" : minute === start ? "" : "-translate-y-1/2"
+              }`}
               style={{ top: `${((minute - start) / span) * 100}%` }}
             >
               {formatMinutes(minute).replace(":00 ", " ")}

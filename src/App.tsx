@@ -51,7 +51,7 @@ export default function App() {
         onViewChange={setView}
       />
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-7.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           <section className="rounded-lg border border-slate-200 bg-white p-3">
             <SemesterSelect terms={terms} value={selectedTermId} onChange={setSelectedTermId} />
             <p className="mt-2 text-sm text-slate-600 lg:hidden">
