@@ -59,15 +59,21 @@ export function ScheduleUpload({
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [dayStart, setDayStart] = useState(importMeta?.dayStartMinutes ?? DEFAULT_DAY_START);
   const [dayEnd, setDayEnd] = useState(importMeta?.dayEndMinutes ?? DEFAULT_DAY_END);
+  const previousScheduleId = useRef(importMeta?.scheduleId);
 
   useEffect(() => {
     setDayStart(importMeta?.dayStartMinutes ?? DEFAULT_DAY_START);
     setDayEnd(importMeta?.dayEndMinutes ?? DEFAULT_DAY_END);
     setApplied(false);
-    if (!importMeta) {
-      setFile(null);
+    setFile((current) =>
+      current && importMeta && current.name === importMeta.filename ? current : null,
+    );
+    if (previousScheduleId.current && previousScheduleId.current !== importMeta?.scheduleId) {
+      setWarnings([]);
+      setError(null);
     }
-  }, [importMeta?.scheduleId, importMeta?.dayStartMinutes, importMeta?.dayEndMinutes]);
+    previousScheduleId.current = importMeta?.scheduleId;
+  }, [importMeta?.scheduleId, importMeta?.filename, importMeta?.dayStartMinutes, importMeta?.dayEndMinutes]);
 
   async function readFile(nextFile: File) {
     setLoading(true);
@@ -139,7 +145,8 @@ export function ScheduleUpload({
     onClearImport();
   }
 
-  const filename = file?.name ?? importMeta?.filename ?? null;
+  const filename = importMeta?.filename ?? file?.name ?? null;
+  const showFileSize = Boolean(file && filename === file.name);
 
   return (
     <div className="space-y-3">
@@ -188,6 +195,22 @@ export function ScheduleUpload({
       <p className="text-sm text-muted">
         You can also import an ICS or CSV file from another calendar app.
       </p>
+
+      {reusableSchedule && commitments.length === 0 && (
+        <div className="rounded-xl border border-line bg-page p-3">
+          <p className="text-sm text-muted">
+            {reusableSchedule.filename} is saved from another semester and can be reused here as
+            availability constraints.
+          </p>
+          <button
+            type="button"
+            className="mt-2 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
+            onClick={onReuseSchedule}
+          >
+            Use previously imported schedule
+          </button>
+        </div>
+      )}
 
       <div
         className={`rounded-xl border border-dashed px-3 py-5 text-center ${
@@ -257,25 +280,10 @@ export function ScheduleUpload({
           {error}
         </p>
       )}
-      {reusableSchedule && commitments.length === 0 && (
-        <div className="rounded-xl border border-line bg-page p-3">
-          <p className="text-sm text-muted">
-            {reusableSchedule.filename} is saved from another semester and can be reused here as
-            availability constraints.
-          </p>
-          <button
-            type="button"
-            className="mt-2 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
-            onClick={onReuseSchedule}
-          >
-            Use previously imported schedule
-          </button>
-        </div>
-      )}
       {filename && commitments.length > 0 && (
         <p className="text-sm text-open" role="status">
           {filename}
-          {file ? ` (${formatFileSize(file.size)})` : ""} · {commitments.length}{" "}
+          {showFileSize && file ? ` (${formatFileSize(file.size)})` : ""} · {commitments.length}{" "}
           {commitments.length === 1 ? "commitment" : "commitments"} extracted
         </p>
       )}
