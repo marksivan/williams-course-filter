@@ -1,5 +1,6 @@
+import { useTimeFormat } from "../context/TimeFormatContext";
 import { requiredMeetings } from "../lib/availability";
-import { courseCode, formatClock, formatHourLabel, offeringCode } from "../lib/format";
+import { courseCode, offeringCode } from "../lib/format";
 import type {
   AvailabilityRange,
   CourseOffering,
@@ -119,6 +120,7 @@ export function WeeklyCalendar({
   onSelectCourse,
   selectedOfferingId = null,
 }: WeeklyCalendarProps) {
+  const { formatClock, formatHourLabel } = useTimeFormat();
   const { start, end } = hourBounds(availability, commitments, courses);
   const span = end - start;
   const hours: number[] = [];

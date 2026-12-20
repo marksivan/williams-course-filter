@@ -1,9 +1,9 @@
 import { ChevronDown, ExternalLink, Shield, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { freeTimeFromCommitments, parseScheduleFile } from "../lib/import";
-import { parseTimeInput, toTimeInputValue } from "../lib/time";
 import type { AvailabilityRange, DayCode, ScheduleCommitment } from "../types/course";
 import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
+import { TimeField } from "./TimeField";
 
 interface ScheduleUploadProps {
   commitments: ScheduleCommitment[];
@@ -40,8 +40,8 @@ export function ScheduleUpload({
   const [applied, setApplied] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [instructionsOpen, setInstructionsOpen] = useState(false);
-  const [dayStart, setDayStart] = useState(toTimeInputValue(DEFAULT_DAY_START));
-  const [dayEnd, setDayEnd] = useState(toTimeInputValue(DEFAULT_DAY_END));
+  const [dayStart, setDayStart] = useState(DEFAULT_DAY_START);
+  const [dayEnd, setDayEnd] = useState(DEFAULT_DAY_END);
 
   async function readFile(nextFile: File) {
     setLoading(true);
@@ -74,9 +74,7 @@ export function ScheduleUpload({
   }
 
   function applyImport() {
-    const startMinutes = parseTimeInput(dayStart);
-    const endMinutes = parseTimeInput(dayEnd);
-    if (startMinutes === null || endMinutes === null || startMinutes >= endMinutes) {
+    if (dayStart >= dayEnd) {
       setError("Daily hours need a start time earlier than the end time.");
       return;
     }
@@ -87,7 +85,7 @@ export function ScheduleUpload({
       setError(`Review ${invalid.title}: choose at least one day and an end time after the start.`);
       return;
     }
-    onApplyAvailability(freeTimeFromCommitments(commitments, { startMinutes, endMinutes }));
+    onApplyAvailability(freeTimeFromCommitments(commitments, { startMinutes: dayStart, endMinutes: dayEnd }));
     setError(null);
     setApplied(true);
   }
@@ -236,24 +234,8 @@ export function ScheduleUpload({
       {commitments.length > 0 && (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <label className="block text-sm">
-              <span className="mb-1.5 block font-medium text-ink">Day starts</span>
-              <input
-                type="time"
-                value={dayStart}
-                onChange={(event) => setDayStart(event.target.value)}
-                className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1.5 block font-medium text-ink">Day ends</span>
-              <input
-                type="time"
-                value={dayEnd}
-                onChange={(event) => setDayEnd(event.target.value)}
-                className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
-              />
-            </label>
+            <TimeField label="Day starts" minutes={dayStart} onChange={setDayStart} />
+            <TimeField label="Day ends" minutes={dayEnd} onChange={setDayEnd} />
           </div>
 
           <ul className="space-y-2">
@@ -292,29 +274,17 @@ export function ScheduleUpload({
                   })}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="time"
-                    aria-label={`${commitment.title} start`}
-                    value={toTimeInputValue(commitment.startMinutes)}
-                    onChange={(event) => {
-                      const minutes = parseTimeInput(event.target.value);
-                      if (minutes !== null) {
-                        updateCommitment(commitment.id, { startMinutes: minutes });
-                      }
-                    }}
-                    className="rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
+                  <TimeField
+                    label="Start"
+                    ariaLabel={`${commitment.title} start`}
+                    minutes={commitment.startMinutes}
+                    onChange={(startMinutes) => updateCommitment(commitment.id, { startMinutes })}
                   />
-                  <input
-                    type="time"
-                    aria-label={`${commitment.title} end`}
-                    value={toTimeInputValue(commitment.endMinutes)}
-                    onChange={(event) => {
-                      const minutes = parseTimeInput(event.target.value);
-                      if (minutes !== null) {
-                        updateCommitment(commitment.id, { endMinutes: minutes });
-                      }
-                    }}
-                    className="rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
+                  <TimeField
+                    label="End"
+                    ariaLabel={`${commitment.title} end`}
+                    minutes={commitment.endMinutes}
+                    onChange={(endMinutes) => updateCommitment(commitment.id, { endMinutes })}
                   />
                 </div>
                 <div className="mt-1 text-right">

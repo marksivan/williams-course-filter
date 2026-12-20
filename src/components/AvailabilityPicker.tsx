@@ -1,15 +1,20 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useTimeFormat } from "../context/TimeFormatContext";
 import { validateAvailabilityDraft } from "../lib/availability";
 import { availabilityCovers, consolidateAvailability } from "../lib/availabilityRanges";
-import { formatClock } from "../lib/format";
-import { parseTimeInput, toTimeInputValue } from "../lib/time";
+import type { AvailabilityDraft } from "../lib/availabilityStorage";
+import { toTimeInputValue } from "../lib/time";
 import type { AvailabilityRange, DayCode } from "../types/course";
-import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
+import { DAY_OPTIONS } from "../types/course";
+import { TimeField } from "./TimeField";
 
 interface AvailabilityPickerProps {
   ranges: AvailabilityRange[];
+  draft: AvailabilityDraft;
+  onDraftChange: (draft: AvailabilityDraft) => void;
   onChange: (ranges: AvailabilityRange[]) => void;
+  onClear: () => void;
   embedded?: boolean;
 }
 
@@ -20,58 +25,61 @@ const QUICK_SELECTIONS: { label: string; days: DayCode[] }[] = [
   { label: "Tue/Thu", days: ["T", "R"] },
 ];
 
-export function AvailabilityPicker({ ranges, onChange, embedded = false }: AvailabilityPickerProps) {
-  const [days, setDays] = useState<DayCode[]>([]);
-  const [start, setStart] = useState(toTimeInputValue(DEFAULT_DAY_START));
-  const [end, setEnd] = useState(toTimeInputValue(DEFAULT_DAY_END));
+export function AvailabilityPicker({
+  ranges,
+  draft,
+  onDraftChange,
+  onChange,
+  onClear,
+  embedded = false,
+}: AvailabilityPickerProps) {
+  const { formatClock } = useTimeFormat();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const displayed = consolidateAvailability(ranges);
 
   function toggleDay(day: DayCode) {
-    setDays((current) =>
-      current.includes(day) ? current.filter((item) => item !== day) : [...current, day],
-    );
-    setError(null);
-  }
-
-  function resetForm() {
-    setDays([]);
-    setStart(toTimeInputValue(DEFAULT_DAY_START));
-    setEnd(toTimeInputValue(DEFAULT_DAY_END));
-    setEditingId(null);
+    onDraftChange({
+      ...draft,
+      days: draft.days.includes(day) ? draft.days.filter((item) => item !== day) : [...draft.days, day],
+    });
     setError(null);
   }
 
   function saveRange() {
-    const validationError = validateAvailabilityDraft(days, start, end);
+    const validationError = validateAvailabilityDraft(
+      draft.days,
+      toTimeInputValue(draft.startMinutes),
+      toTimeInputValue(draft.endMinutes),
+    );
     if (validationError) {
       setError(validationError);
       return;
     }
-    const startMinutes = parseTimeInput(start)!;
-    const endMinutes = parseTimeInput(end)!;
-    const selectedDays = DEFAULT_DAYS.filter((day) => days.includes(day));
+    const selectedDays = DEFAULT_DAYS.filter((day) => draft.days.includes(day));
     const others = editingId ? ranges.filter((range) => range.id !== editingId) : ranges;
-    if (availabilityCovers(others, selectedDays, startMinutes, endMinutes)) {
+    if (availabilityCovers(others, selectedDays, draft.startMinutes, draft.endMinutes)) {
       setError("That time range is already included.");
       return;
     }
     const nextRange: AvailabilityRange = {
       id: editingId ?? crypto.randomUUID(),
       days: selectedDays,
-      startMinutes,
-      endMinutes,
+      startMinutes: draft.startMinutes,
+      endMinutes: draft.endMinutes,
     };
     onChange(consolidateAvailability(editingId ? [...others, nextRange] : [...ranges, nextRange]));
-    resetForm();
+    setEditingId(null);
+    setError(null);
   }
 
   function editRange(range: AvailabilityRange) {
     setEditingId(range.id);
-    setDays(range.days);
-    setStart(toTimeInputValue(range.startMinutes));
-    setEnd(toTimeInputValue(range.endMinutes));
+    onDraftChange({
+      days: range.days,
+      startMinutes: range.startMinutes,
+      endMinutes: range.endMinutes,
+    });
     setError(null);
   }
 
@@ -84,8 +92,9 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
             type="button"
             className="ml-auto text-sm font-medium text-williams-text hover:text-williams-secondary"
             onClick={() => {
-              onChange([]);
-              resetForm();
+              onClear();
+              setEditingId(null);
+              setError(null);
             }}
           >
             Clear times
@@ -97,7 +106,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         <legend className="mb-2 text-sm font-medium text-ink">Days</legend>
         <div className="grid grid-cols-5 gap-1.5">
           {DAY_OPTIONS.map((day) => {
-            const selected = days.includes(day.code);
+            const selected = draft.days.includes(day.code);
             return (
               <button
                 key={day.code}
@@ -124,7 +133,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
             type="button"
             className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted hover:border-williams-secondary hover:text-ink"
             onClick={() => {
-              setDays(selection.days);
+              onDraftChange({ ...draft, days: selection.days });
               setError(null);
             }}
           >
@@ -134,30 +143,22 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
       </div>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium text-ink">Start time</span>
-          <input
-            type="time"
-            value={start}
-            onChange={(event) => {
-              setStart(event.target.value);
-              setError(null);
-            }}
-            className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
-          />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium text-ink">End time</span>
-          <input
-            type="time"
-            value={end}
-            onChange={(event) => {
-              setEnd(event.target.value);
-              setError(null);
-            }}
-            className="w-full rounded-lg border border-line bg-card px-2 py-1.5 text-ink"
-          />
-        </label>
+        <TimeField
+          label="Start time"
+          minutes={draft.startMinutes}
+          onChange={(startMinutes) => {
+            onDraftChange({ ...draft, startMinutes });
+            setError(null);
+          }}
+        />
+        <TimeField
+          label="End time"
+          minutes={draft.endMinutes}
+          onChange={(endMinutes) => {
+            onDraftChange({ ...draft, endMinutes });
+            setError(null);
+          }}
+        />
       </div>
 
       {error && (
@@ -178,7 +179,10 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
         {editingId && (
           <button
             type="button"
-            onClick={resetForm}
+            onClick={() => {
+              setEditingId(null);
+              setError(null);
+            }}
             className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-page"
           >
             Cancel edit
@@ -206,7 +210,7 @@ export function AvailabilityPicker({ ranges, onChange, embedded = false }: Avail
                 key={range.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm"
               >
-                <span className="text-ink">
+                <span className="min-w-0 whitespace-nowrap text-ink">
                   {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
                   {": "}
                   {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}

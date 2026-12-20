@@ -1,32 +1,46 @@
 import { useState } from "react";
+import type { AvailabilityDraft } from "../lib/availabilityStorage";
 import type { AvailabilityRange, ScheduleCommitment } from "../types/course";
 import { AvailabilityPicker } from "./AvailabilityPicker";
 import { ScheduleUpload } from "./ScheduleUpload";
+import { TimeFormatToggle } from "./TimeFormatToggle";
 
 interface AvailabilityPanelProps {
   ranges: AvailabilityRange[];
+  draft: AvailabilityDraft;
+  onDraftChange: (draft: AvailabilityDraft) => void;
   onRangesChange: (ranges: AvailabilityRange[]) => void;
+  onApplyAvailability: (ranges: AvailabilityRange[]) => void;
+  onClearAvailability: () => void;
   commitments: ScheduleCommitment[];
   onCommitmentsChange: (commitments: ScheduleCommitment[]) => void;
+  onClearImport: () => void;
 }
 
 export function AvailabilityPanel({
   ranges,
+  draft,
+  onDraftChange,
   onRangesChange,
+  onApplyAvailability,
+  onClearAvailability,
   commitments,
   onCommitmentsChange,
+  onClearImport,
 }: AvailabilityPanelProps) {
   const [tab, setTab] = useState<"manual" | "import">("manual");
 
   function clearImport() {
-    onCommitmentsChange([]);
-    onRangesChange([]);
+    onClearImport();
     setTab("manual");
   }
 
   return (
     <section className="rounded-2xl border border-line bg-card p-4">
-      <h2 className="text-base font-semibold text-ink">Availability</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-ink">Availability</h2>
+        <TimeFormatToggle />
+      </div>
       <div
         className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-page p-1"
         role="tablist"
@@ -57,16 +71,24 @@ export function AvailabilityPanel({
       </div>
 
       <div className="mt-3">
-        {tab === "manual" ? (
-          <AvailabilityPicker embedded ranges={ranges} onChange={onRangesChange} />
-        ) : (
+        <div hidden={tab !== "manual"}>
+          <AvailabilityPicker
+            embedded
+            ranges={ranges}
+            draft={draft}
+            onDraftChange={onDraftChange}
+            onChange={onRangesChange}
+            onClear={onClearAvailability}
+          />
+        </div>
+        <div hidden={tab !== "import"}>
           <ScheduleUpload
             commitments={commitments}
             onCommitmentsChange={onCommitmentsChange}
-            onApplyAvailability={onRangesChange}
+            onApplyAvailability={onApplyAvailability}
             onClearImport={clearImport}
           />
-        )}
+        </div>
       </div>
     </section>
   );

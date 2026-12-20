@@ -1,3 +1,4 @@
+import { useTimeFormat } from "../context/TimeFormatContext";
 import type { CourseOffering } from "../types/course";
 import type { ScheduleConflict } from "../lib/saved";
 import { CourseCard } from "./CourseCard";
@@ -17,6 +18,8 @@ export function SavedCourses({
   onToggleSave,
   onFindCourses,
 }: SavedCoursesProps) {
+  const { formatClock } = useTimeFormat();
+
   if (loading) {
     return <p className="text-sm text-muted">Loading saved courses…</p>;
   }
@@ -40,7 +43,11 @@ export function SavedCourses({
           <ul className="mt-1 list-disc pl-5">
             {actualConflicts.map((conflict) => (
               <li key={`${conflict.leftId}-${conflict.rightId}`}>
-                {conflict.leftLabel} overlaps {conflict.rightLabel}.
+                {conflict.leftLabel} overlaps {conflict.rightLabel}
+                {conflict.overlapStartMinutes !== undefined && conflict.overlapEndMinutes !== undefined
+                  ? ` from ${formatClock(conflict.overlapStartMinutes)}–${formatClock(conflict.overlapEndMinutes)}`
+                  : ""}
+                .
               </li>
             ))}
           </ul>

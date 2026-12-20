@@ -1,5 +1,6 @@
 import { Bookmark, CalendarDays, ChevronDown, Clock, ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useTimeFormat } from "../context/TimeFormatContext";
 import { meetingsHaveUnknownTime } from "../lib/availability";
 import { activeAliases } from "../lib/crosslist";
 import {
@@ -29,6 +30,7 @@ export function CourseCard({
   conflicted = false,
   onPreview,
 }: CourseCardProps) {
+  const { format } = useTimeFormat();
   const { course, status, compatibleSecondaries, reasons, offering } = result;
   const aliases = activeAliases(offering);
   const [expanded, setExpanded] = useState(false);
@@ -115,7 +117,12 @@ export function CourseCard({
       {knownMeetings.length > 0 && (
         <ul className="mt-1.5 space-y-0.5">
           {knownMeetings.map((meeting, index) => (
-            <MeetingRow key={`${course.id}-meeting-${index}`} meeting={meeting} index={index} />
+            <MeetingRow
+              key={`${course.id}-meeting-${index}`}
+              meeting={meeting}
+              index={index}
+              format={format}
+            />
           ))}
         </ul>
       )}
@@ -179,7 +186,7 @@ export function CourseCard({
                   <li key={section.id}>
                     {offeringCode(section)} ·{" "}
                     {section.representative.meetings
-                      .map((meeting) => `${formatMeetingDays(meeting)} ${formatMeetingTime(meeting)}`)
+                      .map((meeting) => `${formatMeetingDays(meeting)} ${formatMeetingTime(meeting, format)}`)
                       .join("; ")}
                   </li>
                 ))}
@@ -202,14 +209,22 @@ function conciseReason(reason: string): string {
   return "Meeting time has not been confirmed.";
 }
 
-function MeetingRow({ meeting, index }: { meeting: Meeting; index: number }) {
+function MeetingRow({
+  meeting,
+  index,
+  format,
+}: {
+  meeting: Meeting;
+  index: number;
+  format: "12h" | "24h";
+}) {
   const Icon = index === 0 ? CalendarDays : Clock;
   const organizational = meeting.kind === "organizational" ? " · Organizational" : "";
   return (
     <li className="flex items-start gap-2 text-sm text-ink">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
       <span>
-        {formatMeetingDays(meeting)} · {formatMeetingTime(meeting)}
+        {formatMeetingDays(meeting)} · {formatMeetingTime(meeting, format)}
         {organizational}
       </span>
     </li>

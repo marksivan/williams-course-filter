@@ -52,6 +52,8 @@ export interface ScheduleConflict {
   leftLabel: string;
   rightLabel: string;
   uncertain: boolean;
+  overlapStartMinutes?: number;
+  overlapEndMinutes?: number;
 }
 
 function offeringLabel(offering: CourseOffering): string {
@@ -79,17 +81,50 @@ export function findSavedConflicts(offerings: CourseOffering[]): ScheduleConflic
         chooseRepresentative(right).meetings,
       );
       if (overlap || uncertain) {
+        const window = overlap ? overlapWindow(left, right) : null;
         conflicts.push({
           leftId: left.id,
           rightId: right.id,
           leftLabel: offeringLabel(left),
           rightLabel: offeringLabel(right),
           uncertain: uncertain && !overlap,
+          overlapStartMinutes: window?.startMinutes,
+          overlapEndMinutes: window?.endMinutes,
         });
       }
     }
   }
   return conflicts;
+}
+
+function overlapWindow(
+  left: CourseOffering,
+  right: CourseOffering,
+): { startMinutes: number; endMinutes: number } | null {
+  const leftMeetings = requiredMeetings(chooseRepresentative(left).meetings);
+  const rightMeetings = requiredMeetings(chooseRepresentative(right).meetings);
+  for (const leftMeeting of leftMeetings) {
+    for (const rightMeeting of rightMeetings) {
+      if (
+        leftMeeting.startMinutes === null ||
+        leftMeeting.endMinutes === null ||
+        rightMeeting.startMinutes === null ||
+        rightMeeting.endMinutes === null
+      ) {
+        continue;
+      }
+      const sharedDay = leftMeeting.days.some((day) => rightMeeting.days.includes(day));
+      if (!sharedDay) {
+        continue;
+      }
+      const startMinutes = Math.max(leftMeeting.startMinutes, rightMeeting.startMinutes);
+      const endMinutes = Math.min(leftMeeting.endMinutes, rightMeeting.endMinutes);
+      if (startMinutes < endMinutes) {
+        return { startMinutes, endMinutes };
+      }
+    }
+  }
+  return null;
 }
 
 export function savedKeyForCourse(course: CourseSection): string {

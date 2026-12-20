@@ -2,6 +2,7 @@ import type { CourseOffering, CourseSection, DayCode, Meeting } from "../types/c
 import { DAY_OPTIONS } from "../types/course";
 import { activeAliases } from "./crosslist";
 import { formatMinutes } from "./time";
+import { formatClock as formatClockValue, type TimeFormat } from "./timeFormat";
 
 const DAY_LABELS = Object.fromEntries(DAY_OPTIONS.map((day) => [day.code, day.short])) as Record<
   DayCode,
@@ -23,12 +24,8 @@ const COURSE_TYPE_LABELS: Record<string, string> = {
   TVL: "Travel",
 };
 
-export function formatClock(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  const suffix = hours < 12 ? "AM" : "PM";
-  const displayHour = hours % 12 || 12;
-  return mins === 0 ? `${displayHour} ${suffix}` : `${displayHour}:${mins.toString().padStart(2, "0")} ${suffix}`;
+export function formatClock(minutes: number, format: TimeFormat = "12h"): string {
+  return formatClockValue(minutes, format);
 }
 
 export function formatMeetingDays(meeting: Meeting): string {
@@ -38,7 +35,7 @@ export function formatMeetingDays(meeting: Meeting): string {
   return meeting.days.map((day) => DAY_LABELS[day]).join(", ");
 }
 
-export function formatMeetingTime(meeting: Meeting): string {
+export function formatMeetingTime(meeting: Meeting, format: TimeFormat = "12h"): string {
   if (meeting.tba) {
     return "Time TBA";
   }
@@ -46,7 +43,7 @@ export function formatMeetingTime(meeting: Meeting): string {
     return "Cancelled";
   }
   if (meeting.startMinutes !== null && meeting.endMinutes !== null) {
-    return `${formatClock(meeting.startMinutes)}–${formatClock(meeting.endMinutes)}`;
+    return `${formatClock(meeting.startMinutes, format)}–${formatClock(meeting.endMinutes, format)}`;
   }
   if (meeting.startLabel && meeting.endLabel) {
     return `${meeting.startLabel}–${meeting.endLabel}`;
@@ -126,8 +123,11 @@ export function consentTone(consent: string): "consent" | "neutral" | null {
   return "neutral";
 }
 
-export function formatHourLabel(minutes: number): string {
-  return formatClock(minutes).replace(":00 ", " ");
+export function formatHourLabel(minutes: number, format: TimeFormat = "12h"): string {
+  if (format === "24h") {
+    return formatClock(minutes, format);
+  }
+  return formatClock(minutes, format).replace(":00 ", " ");
 }
 
 export { formatMinutes };
