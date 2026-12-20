@@ -1,0 +1,36 @@
+{
+  "updatedAt": "2026-12-20T05:55:30Z",
+  "catalogYear": "2026-27",
+  "terms": [
+    {
+      "id": "2026-fall",
+      "strm": "1271",
+      "label": "Fall 2026",
+      "academicYear": "2026-27",
+      "semester": "fall",
+      "file": "2026-fall.json",
+      "updatedAt": "2026-12-20T05:55:30Z",
+      "courseCount": 969
+    },
+    {
+      "id": "2026-winter",
+      "strm": "1272",
+      "label": "Winter Study 2027",
+      "academicYear": "2026-27",
+      "semester": "winter",
+      "file": "2026-winter.json",
+      "updatedAt": "2026-12-20T05:55:30Z",
+      "courseCount": 321
+    },
+    {
+      "id": "2026-spring",
+      "strm": "1273",
+      "label": "Spring 2027",
+      "academicYear": "2026-27",
+      "semester": "spring",
+      "file": "2026-spring.json",
+      "updatedAt": "2026-12-20T05:55:30Z",
+      "courseCount": 1045
+    }
+  ]
+}
