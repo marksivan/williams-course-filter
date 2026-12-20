@@ -130,6 +130,7 @@ export default function App() {
         onCommitmentsChange={setCommitments}
         onSaveImport={availability.saveImportedSchedule}
         onImportHoursChange={availability.updateImportHours}
+        onImportOptionsChange={availability.updateImportOptions}
         onReuseSchedule={availability.reusePreviousSchedule}
         onClearImport={availability.clearImport}
       />
@@ -189,6 +190,7 @@ export default function App() {
               onCommitmentsChange={setCommitments}
               onSaveImport={availability.saveImportedSchedule}
               onImportHoursChange={availability.updateImportHours}
+              onImportOptionsChange={availability.updateImportOptions}
               onReuseSchedule={availability.reusePreviousSchedule}
               onClearImport={availability.clearImport}
             />

@@ -11,6 +11,8 @@ import {
   type StoredImportsState,
   type StoredTermImport,
 } from "../lib/availabilityStorage";
+import { parseIcsSchedule } from "../lib/import";
+import type { IcsImportMode, IcsImportOptions } from "../lib/import";
 import type { AvailabilityRange, ScheduleCommitment } from "../types/course";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
 
@@ -22,6 +24,10 @@ export interface ImportedScheduleMeta {
   reused: boolean;
   dayStartMinutes: number;
   dayEndMinutes: number;
+  importMode?: IcsImportMode;
+  referenceWeekStart?: string;
+  excludeOneTime?: boolean;
+  hasIcsSource: boolean;
 }
 
 export interface PreviousImportedSchedule {
@@ -77,6 +83,10 @@ export function useAvailability(termId: string) {
             reused: termImport.reused,
             dayStartMinutes: activeSchedule.dayStartMinutes,
             dayEndMinutes: activeSchedule.dayEndMinutes,
+            importMode: activeSchedule.importMode,
+            referenceWeekStart: activeSchedule.referenceWeekStart,
+            excludeOneTime: activeSchedule.excludeOneTime,
+            hasIcsSource: Boolean(activeSchedule.icsContents),
           }
         : null,
     [activeSchedule, termImport.reused],
@@ -166,6 +176,10 @@ export function useAvailability(termId: string) {
     commitments: ScheduleCommitment[];
     dayStartMinutes?: number;
     dayEndMinutes?: number;
+    importMode?: IcsImportMode;
+    referenceWeekStart?: string;
+    excludeOneTime?: boolean;
+    icsContents?: string;
   }) {
     if (!termId) {
       return;
@@ -179,8 +193,39 @@ export function useAvailability(termId: string) {
       dayStartMinutes: input.dayStartMinutes ?? DEFAULT_DAY_START,
       dayEndMinutes: input.dayEndMinutes ?? DEFAULT_DAY_END,
       commitments: input.commitments,
+      importMode: input.importMode,
+      referenceWeekStart: input.referenceWeekStart,
+      excludeOneTime: input.excludeOneTime,
+      icsContents: input.icsContents,
     };
     setImports((current) => replaceTermSchedule(current, schedule, false));
+  }
+
+  function updateImportOptions(options: IcsImportOptions) {
+    if (!termId) {
+      return;
+    }
+    setImports((current) => {
+      const existing = scheduleForTerm(current, termId);
+      if (!existing?.icsContents) {
+        return current;
+      }
+      const parsed = parseIcsSchedule(existing.icsContents, options);
+      return {
+        ...current,
+        schedules: current.schedules.map((schedule) =>
+          schedule.id === existing.id
+            ? {
+                ...schedule,
+                importMode: options.mode,
+                referenceWeekStart: options.referenceWeekStart,
+                excludeOneTime: options.excludeOneTime,
+                commitments: parsed.commitments,
+              }
+            : schedule,
+        ),
+      };
+    });
   }
 
   function setCommitments(next: ScheduleCommitment[]) {
@@ -305,6 +350,7 @@ export function useAvailability(termId: string) {
     reusableSchedule,
     saveImportedSchedule,
     updateImportHours,
+    updateImportOptions,
     reusePreviousSchedule,
     clearAvailability,
     clearImport,

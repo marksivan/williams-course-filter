@@ -1,5 +1,6 @@
 import type { AvailabilityRange, DayCode, ScheduleCommitment } from "../types/course";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
+import { isIcsImportMode, isIsoDate, type IcsImportMode } from "./import/icsOptions";
 import { DEFAULT_TIME_FORMAT, isTimeFormat, type TimeFormat } from "./timeFormat";
 
 const AVAILABILITY_KEY = "williams-course-finder:availability:v1";
@@ -29,6 +30,10 @@ export interface StoredImportedSchedule {
   dayStartMinutes: number;
   dayEndMinutes: number;
   commitments: ScheduleCommitment[];
+  importMode?: IcsImportMode;
+  referenceWeekStart?: string;
+  excludeOneTime?: boolean;
+  icsContents?: string;
 }
 
 export interface StoredTermImport {
@@ -164,7 +169,8 @@ function parseSchedule(value: unknown): StoredImportedSchedule | null {
         .map(parseCommitment)
         .filter((commitment): commitment is ScheduleCommitment => commitment !== null)
     : [];
-  if (commitments.length === 0) {
+  const icsContents = typeof stored.icsContents === "string" ? stored.icsContents : undefined;
+  if (commitments.length === 0 && !icsContents) {
     return null;
   }
   return {
@@ -176,6 +182,10 @@ function parseSchedule(value: unknown): StoredImportedSchedule | null {
     dayStartMinutes: isMinutes(stored.dayStartMinutes) ? stored.dayStartMinutes : DEFAULT_DAY_START,
     dayEndMinutes: isMinutes(stored.dayEndMinutes) ? stored.dayEndMinutes : DEFAULT_DAY_END,
     commitments,
+    importMode: isIcsImportMode(stored.importMode) ? stored.importMode : undefined,
+    referenceWeekStart: isIsoDate(stored.referenceWeekStart) ? stored.referenceWeekStart : undefined,
+    excludeOneTime: stored.excludeOneTime === true,
+    icsContents,
   };
 }
 

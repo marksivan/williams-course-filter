@@ -1,7 +1,14 @@
 import { ChevronDown, ExternalLink, Shield, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ImportedScheduleMeta, PreviousImportedSchedule } from "../hooks/useAvailability";
-import { freeTimeFromCommitments, parseScheduleFile } from "../lib/import";
+import {
+  freeTimeFromCommitments,
+  ICS_IMPORT_MODES,
+  parseScheduleFile,
+  suggestReferenceWeekStart,
+  type IcsImportMode,
+  type IcsImportOptions,
+} from "../lib/import";
 import type { AvailabilityRange, DayCode, ScheduleCommitment } from "../types/course";
 import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
 import { TimeField } from "./TimeField";
@@ -16,8 +23,13 @@ interface ScheduleUploadProps {
     filename: string;
     source: "ics" | "csv";
     commitments: ScheduleCommitment[];
+    importMode?: IcsImportMode;
+    referenceWeekStart?: string;
+    excludeOneTime?: boolean;
+    icsContents?: string;
   }) => void;
   onImportHoursChange: (dayStartMinutes: number, dayEndMinutes: number) => void;
+  onImportOptionsChange: (options: IcsImportOptions) => void;
   onReuseSchedule: () => void;
   onApplyAvailability: (ranges: AvailabilityRange[]) => void;
   onClearImport: () => void;
@@ -45,6 +57,7 @@ export function ScheduleUpload({
   onCommitmentsChange,
   onSaveImport,
   onImportHoursChange,
+  onImportOptionsChange,
   onReuseSchedule,
   onApplyAvailability,
   onClearImport,
@@ -83,16 +96,40 @@ export function ScheduleUpload({
     setFile({ name: nextFile.name, size: nextFile.size });
     try {
       const contents = await nextFile.text();
-      const parsed = parseScheduleFile(nextFile.name, contents, nextFile.type);
+      const csv = nextFile.name.toLowerCase().endsWith(".csv");
+      if (csv) {
+        const parsed = parseScheduleFile(nextFile.name, contents, nextFile.type);
+        setWarnings(parsed.warnings);
+        if (parsed.commitments.length === 0) {
+          setError(parsed.warnings[0] ?? "No meetings could be imported.");
+          return;
+        }
+        onSaveImport({
+          filename: nextFile.name,
+          source: "csv",
+          commitments: parsed.commitments,
+        });
+        return;
+      }
+      const referenceWeekStart = suggestReferenceWeekStart(contents);
+      const options: IcsImportOptions = {
+        mode: "reference-week",
+        referenceWeekStart,
+        excludeOneTime: false,
+      };
+      const parsed = parseScheduleFile(nextFile.name, contents, nextFile.type, options);
       setWarnings(parsed.warnings);
       if (parsed.commitments.length === 0) {
         setError(parsed.warnings[0] ?? "No meetings could be imported.");
-        return;
       }
       onSaveImport({
         filename: nextFile.name,
-        source: nextFile.name.toLowerCase().endsWith(".csv") ? "csv" : "ics",
+        source: "ics",
         commitments: parsed.commitments,
+        importMode: options.mode,
+        referenceWeekStart: options.referenceWeekStart,
+        excludeOneTime: options.excludeOneTime,
+        icsContents: contents,
       });
     } catch {
       setError("The schedule file could not be read in the browser.");
@@ -147,6 +184,23 @@ export function ScheduleUpload({
 
   const filename = importMeta?.filename ?? file?.name ?? null;
   const showFileSize = Boolean(file && filename === file.name);
+  const icsOptions: IcsImportOptions | null =
+    importMeta?.source === "ics" && importMeta.importMode && importMeta.referenceWeekStart
+      ? {
+          mode: importMeta.importMode,
+          referenceWeekStart: importMeta.referenceWeekStart,
+          excludeOneTime: importMeta.excludeOneTime === true,
+        }
+      : null;
+
+  function changeIcsOptions(patch: Partial<IcsImportOptions>) {
+    if (!icsOptions) {
+      return;
+    }
+    setApplied(false);
+    setError(null);
+    onImportOptionsChange({ ...icsOptions, ...patch });
+  }
 
   return (
     <div className="space-y-3">
@@ -280,12 +334,70 @@ export function ScheduleUpload({
           {error}
         </p>
       )}
-      {filename && commitments.length > 0 && (
+      {filename && (commitments.length > 0 || icsOptions) && (
         <p className="text-sm text-open" role="status">
           {filename}
           {showFileSize && file ? ` (${formatFileSize(file.size)})` : ""} · {commitments.length}{" "}
           {commitments.length === 1 ? "commitment" : "commitments"} extracted
         </p>
+      )}
+      {icsOptions && (
+        <div className="space-y-2 rounded-xl border border-line bg-page p-3">
+          <label className="block text-sm font-medium text-ink">
+            Import mode
+            <select
+              aria-label="Import mode"
+              className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
+              value={icsOptions.mode}
+              disabled={!importMeta?.hasIcsSource}
+              onChange={(event) => changeIcsOptions({ mode: event.target.value as IcsImportMode })}
+            >
+              {ICS_IMPORT_MODES.map((mode) => (
+                <option key={mode.id} value={mode.id}>
+                  {mode.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {icsOptions.mode !== "entire" && (
+            <label className="block text-sm font-medium text-ink">
+              Reference week starts
+              <input
+                type="date"
+                aria-label="Reference week starts"
+                className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
+                value={icsOptions.referenceWeekStart}
+                disabled={!importMeta?.hasIcsSource}
+                onChange={(event) => {
+                  if (event.target.value) {
+                    changeIcsOptions({ referenceWeekStart: event.target.value });
+                  }
+                }}
+              />
+            </label>
+          )}
+          {icsOptions.mode !== "recurring" && (
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={icsOptions.excludeOneTime}
+                disabled={!importMeta?.hasIcsSource}
+                onChange={(event) => changeIcsOptions({ excludeOneTime: event.target.checked })}
+              />
+              Exclude one-time appointments
+            </label>
+          )}
+          <p className="text-sm text-muted">
+            {icsOptions.mode === "reference-week"
+              ? "Only events that occur during the selected seven-day period are imported."
+              : icsOptions.mode === "recurring"
+                ? "Only recurring meetings active during the reference week are imported."
+                : "Every timed event in the file is converted into a weekly commitment."}
+          </p>
+          {!importMeta?.hasIcsSource && (
+            <p className="text-sm text-muted">Replace the file to change the import mode or reference week.</p>
+          )}
+        </div>
       )}
       {importMeta?.reused && commitments.length > 0 && (
         <p className="text-sm text-muted">
@@ -302,12 +414,14 @@ export function ScheduleUpload({
         </ul>
       )}
 
-      {commitments.length > 0 && (
+      {(commitments.length > 0 || icsOptions) && (
         <div className="space-y-3">
+          {commitments.length > 0 && (
           <div className="grid grid-cols-2 gap-2">
             <TimeField label="Day starts" minutes={dayStart} onChange={updateDayStart} />
             <TimeField label="Day ends" minutes={dayEnd} onChange={updateDayEnd} />
           </div>
+          )}
 
           <ul className="space-y-2">
             {commitments.map((commitment) => (
@@ -376,6 +490,7 @@ export function ScheduleUpload({
           {applied && <p className="text-sm text-open">Schedule applied to your availability.</p>}
 
           <div className="flex flex-wrap gap-2">
+            {commitments.length > 0 && (
             <button
               type="button"
               onClick={applyImport}
@@ -383,6 +498,7 @@ export function ScheduleUpload({
             >
               Apply schedule
             </button>
+            )}
             <button
               type="button"
               onClick={() => inputRef.current?.click()}

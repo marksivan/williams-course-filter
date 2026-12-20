@@ -121,9 +121,11 @@ function ImportHarness() {
             reused: false,
             dayStartMinutes: DEFAULT_DAY_START,
             dayEndMinutes: DEFAULT_DAY_END,
+            hasIcsSource: false,
           });
         }}
         onImportHoursChange={() => undefined}
+        onImportOptionsChange={() => undefined}
         onReuseSchedule={() => undefined}
         onApplyAvailability={() => undefined}
         onClearImport={() => {
