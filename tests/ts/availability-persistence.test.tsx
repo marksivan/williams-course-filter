@@ -175,6 +175,7 @@ describe("availability persistence", () => {
     });
     await user.upload(screen.getAllByLabelText("Schedule file")[0], file);
     expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    expect(screen.getAllByText(/schedule\.csv/).length).toBeGreaterThan(0);
     await user.click(screen.getAllByRole("button", { name: "Apply schedule" })[0]);
     expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
 
@@ -182,14 +183,262 @@ describe("availability persistence", () => {
     await waitFor(() => {
       expect(screen.getByText("AFR 100")).toBeInTheDocument();
     });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
     expect(screen.queryByDisplayValue("CSCI 134")).not.toBeInTheDocument();
     expect(screen.queryByText(/Filtering by/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Use previously imported schedule" }).length).toBeGreaterThan(0);
 
     await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
     await waitFor(() => {
+      expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await waitFor(() => {
       expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
     });
+    expect(screen.getAllByText(/schedule\.csv/).length).toBeGreaterThan(0);
+  });
+
+  it("restores an imported schedule after refresh, filters, views, and time format changes", async () => {
+    const user = userEvent.setup();
+    const view = renderApp();
+    await waitForCourses();
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.upload(
+      screen.getAllByLabelText("Schedule file")[0],
+      new File(["title,days,start,end\nCSCI 134,MWF,10:00 AM,10:50 AM"], "fall-schedule.csv", {
+        type: "text/csv",
+      }),
+    );
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    await user.click(screen.getAllByRole("button", { name: "Apply schedule" })[0]);
+
+    await user.click(screen.getAllByRole("button", { name: "Division I" })[0]);
+    await user.click(screen.getByRole("button", { name: "Calendar view" }));
+    await user.click(screen.getByRole("button", { name: "List view" }));
+    const toggle = screen.getAllByRole("group", { name: "12h / 24h" })[0];
+    await user.click(within(toggle).getByRole("button", { name: "24h" }));
+    expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/fall-schedule\.csv/).length).toBeGreaterThan(0);
+
+    view.unmount();
+    renderApp();
+    await waitForCourses();
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/fall-schedule\.csv/).length).toBeGreaterThan(0);
+  });
+
+  it("reuses a previous schedule as availability constraints in another semester", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await waitForCourses();
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.upload(
+      screen.getAllByLabelText("Schedule file")[0],
+      new File(["title,days,start,end\nCSCI 134,MWF,10:00 AM,10:50 AM"], "schedule.csv", {
+        type: "text/csv",
+      }),
+    );
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-winter");
+    await waitFor(() => {
+      expect(screen.getByText("AFR 100")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Use previously imported schedule" })[0]);
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    expect(
+      screen.getAllByText(/availability constraints from Fall 2026/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/do not mean you are enrolled/).length).toBeGreaterThan(0);
+
+    await user.click(screen.getAllByRole("button", { name: "Apply schedule" })[0]);
     expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Calendar view" }));
+    expect(screen.getAllByText("Constraint").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: "List view" }));
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/do not mean you are enrolled/)).not.toBeInTheDocument();
+  });
+
+  it("clears an imported schedule without removing a reused copy", async () => {
+    const user = userEvent.setup();
+    const view = renderApp();
+    await waitForCourses();
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.upload(
+      screen.getAllByLabelText("Schedule file")[0],
+      new File(["title,days,start,end\nCSCI 134,MWF,10:00 AM,10:50 AM"], "schedule.csv", {
+        type: "text/csv",
+      }),
+    );
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    await user.click(screen.getAllByRole("button", { name: "Apply schedule" })[0]);
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-winter");
+    await waitFor(() => {
+      expect(screen.getByText("AFR 100")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Use previously imported schedule" })[0]);
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getAllByText(/Filtering by/).length).toBeGreaterThan(0);
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Clear import" })[0]);
+    expect(screen.queryByDisplayValue("CSCI 134")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Filtering by/)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-winter");
+    await waitFor(() => {
+      expect(screen.getByText("AFR 100")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/do not mean you are enrolled/).length).toBeGreaterThan(0);
+
+    await user.click(screen.getAllByRole("button", { name: "Clear import" })[0]);
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.queryByDisplayValue("CSCI 134")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use previously imported schedule" })).not.toBeInTheDocument();
+
+    view.unmount();
+    renderApp();
+    await waitForCourses();
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.queryByDisplayValue("CSCI 134")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use previously imported schedule" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a reused schedule filename after the origin semester is replaced", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await waitForCourses();
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.upload(
+      screen.getAllByLabelText("Schedule file")[0],
+      new File(["title,days,start,end\nCSCI 134,MWF,10:00 AM,10:50 AM"], "sample-schedule.csv", {
+        type: "text/csv",
+      }),
+    );
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-winter");
+    await waitFor(() => {
+      expect(screen.getByText("AFR 100")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Use previously imported schedule" })[0]);
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    expect(screen.getAllByText(/sample-schedule\.csv/).length).toBeGreaterThan(0);
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    await user.upload(
+      screen.getAllByLabelText("Schedule file")[0],
+      new File(
+        [
+          `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:STAT 201
+DTSTART:20260908T131000
+DTEND:20260908T142500
+RRULE:FREQ=WEEKLY;BYDAY=TU,TH
+END:VEVENT
+END:VCALENDAR`,
+        ],
+        "factrak-schedule.ics",
+        { type: "text/calendar" },
+      ),
+    );
+    expect(await screen.findAllByDisplayValue("STAT 201")).not.toHaveLength(0);
+    expect(screen.getAllByText(/factrak-schedule\.ics/).length).toBeGreaterThan(0);
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-winter");
+    await waitFor(() => {
+      expect(screen.getByText("AFR 100")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/sample-schedule\.csv/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/factrak-schedule\.ics/)).not.toBeInTheDocument();
+  });
+
+  it("persists an imported ICS schedule with its filename", async () => {
+    const user = userEvent.setup();
+    const view = renderApp();
+    await waitForCourses();
+
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:CSCI 134
+DTSTART:20260907T100000
+DTEND:20260907T105000
+RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR
+END:VEVENT
+END:VCALENDAR`;
+    await user.upload(
+      screen.getAllByLabelText("Schedule file")[0],
+      new File([ics], "factrak.ics", { type: "text/calendar" }),
+    );
+    expect(await screen.findAllByDisplayValue("CSCI 134")).not.toHaveLength(0);
+    expect(screen.getAllByText(/factrak\.ics/).length).toBeGreaterThan(0);
+
+    view.unmount();
+    renderApp();
+    await waitForCourses();
+    await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
+    await waitFor(() => {
+      expect(screen.getByText("CSCI 134")).toBeInTheDocument();
+    });
+    await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
+    expect(screen.getAllByDisplayValue("CSCI 134").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/factrak\.ics/).length).toBeGreaterThan(0);
   });
 });
 

@@ -1,5 +1,6 @@
 import { ChevronDown, ExternalLink, Shield, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ImportedScheduleMeta, PreviousImportedSchedule } from "../hooks/useAvailability";
 import { freeTimeFromCommitments, parseScheduleFile } from "../lib/import";
 import type { AvailabilityRange, DayCode, ScheduleCommitment } from "../types/course";
 import { DAY_OPTIONS, DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
@@ -7,7 +8,17 @@ import { TimeField } from "./TimeField";
 
 interface ScheduleUploadProps {
   commitments: ScheduleCommitment[];
+  importMeta: ImportedScheduleMeta | null;
+  reusableSchedule: PreviousImportedSchedule | null;
+  originTermLabel?: string;
   onCommitmentsChange: (commitments: ScheduleCommitment[]) => void;
+  onSaveImport: (input: {
+    filename: string;
+    source: "ics" | "csv";
+    commitments: ScheduleCommitment[];
+  }) => void;
+  onImportHoursChange: (dayStartMinutes: number, dayEndMinutes: number) => void;
+  onReuseSchedule: () => void;
   onApplyAvailability: (ranges: AvailabilityRange[]) => void;
   onClearImport: () => void;
 }
@@ -28,7 +39,13 @@ function formatFileSize(size: number): string {
 
 export function ScheduleUpload({
   commitments,
+  importMeta,
+  reusableSchedule,
+  originTermLabel,
   onCommitmentsChange,
+  onSaveImport,
+  onImportHoursChange,
+  onReuseSchedule,
   onApplyAvailability,
   onClearImport,
 }: ScheduleUploadProps) {
@@ -40,8 +57,23 @@ export function ScheduleUpload({
   const [applied, setApplied] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [instructionsOpen, setInstructionsOpen] = useState(false);
-  const [dayStart, setDayStart] = useState(DEFAULT_DAY_START);
-  const [dayEnd, setDayEnd] = useState(DEFAULT_DAY_END);
+  const [dayStart, setDayStart] = useState(importMeta?.dayStartMinutes ?? DEFAULT_DAY_START);
+  const [dayEnd, setDayEnd] = useState(importMeta?.dayEndMinutes ?? DEFAULT_DAY_END);
+  const previousScheduleId = useRef(importMeta?.scheduleId);
+
+  useEffect(() => {
+    setDayStart(importMeta?.dayStartMinutes ?? DEFAULT_DAY_START);
+    setDayEnd(importMeta?.dayEndMinutes ?? DEFAULT_DAY_END);
+    setApplied(false);
+    setFile((current) =>
+      current && importMeta && current.name === importMeta.filename ? current : null,
+    );
+    if (previousScheduleId.current && previousScheduleId.current !== importMeta?.scheduleId) {
+      setWarnings([]);
+      setError(null);
+    }
+    previousScheduleId.current = importMeta?.scheduleId;
+  }, [importMeta?.scheduleId, importMeta?.filename, importMeta?.dayStartMinutes, importMeta?.dayEndMinutes]);
 
   async function readFile(nextFile: File) {
     setLoading(true);
@@ -54,13 +86,15 @@ export function ScheduleUpload({
       const parsed = parseScheduleFile(nextFile.name, contents, nextFile.type);
       setWarnings(parsed.warnings);
       if (parsed.commitments.length === 0) {
-        onCommitmentsChange([]);
         setError(parsed.warnings[0] ?? "No meetings could be imported.");
         return;
       }
-      onCommitmentsChange(parsed.commitments);
+      onSaveImport({
+        filename: nextFile.name,
+        source: nextFile.name.toLowerCase().endsWith(".csv") ? "csv" : "ics",
+        commitments: parsed.commitments,
+      });
     } catch {
-      onCommitmentsChange([]);
       setError("The schedule file could not be read in the browser.");
     } finally {
       setLoading(false);
@@ -90,6 +124,16 @@ export function ScheduleUpload({
     setApplied(true);
   }
 
+  function updateDayStart(next: number) {
+    setDayStart(next);
+    onImportHoursChange(next, dayEnd);
+  }
+
+  function updateDayEnd(next: number) {
+    setDayEnd(next);
+    onImportHoursChange(dayStart, next);
+  }
+
   function clearImport() {
     setFile(null);
     setWarnings([]);
@@ -100,6 +144,9 @@ export function ScheduleUpload({
     }
     onClearImport();
   }
+
+  const filename = importMeta?.filename ?? file?.name ?? null;
+  const showFileSize = Boolean(file && filename === file.name);
 
   return (
     <div className="space-y-3">
@@ -148,6 +195,22 @@ export function ScheduleUpload({
       <p className="text-sm text-muted">
         You can also import an ICS or CSV file from another calendar app.
       </p>
+
+      {reusableSchedule && commitments.length === 0 && (
+        <div className="rounded-xl border border-line bg-page p-3">
+          <p className="text-sm text-muted">
+            {reusableSchedule.filename} is saved from another semester and can be reused here as
+            availability constraints.
+          </p>
+          <button
+            type="button"
+            className="mt-2 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
+            onClick={onReuseSchedule}
+          >
+            Use previously imported schedule
+          </button>
+        </div>
+      )}
 
       <div
         className={`rounded-xl border border-dashed px-3 py-5 text-center ${
@@ -217,10 +280,18 @@ export function ScheduleUpload({
           {error}
         </p>
       )}
-      {file && commitments.length > 0 && (
+      {filename && commitments.length > 0 && (
         <p className="text-sm text-open" role="status">
-          {file.name} ({formatFileSize(file.size)}) · {commitments.length}{" "}
+          {filename}
+          {showFileSize && file ? ` (${formatFileSize(file.size)})` : ""} · {commitments.length}{" "}
           {commitments.length === 1 ? "commitment" : "commitments"} extracted
+        </p>
+      )}
+      {importMeta?.reused && commitments.length > 0 && (
+        <p className="text-sm text-muted">
+          These meeting times are availability constraints
+          {originTermLabel ? ` from ${originTermLabel}` : ""}. They do not mean you are enrolled in
+          these courses this semester.
         </p>
       )}
       {warnings.length > 0 && commitments.length > 0 && (
@@ -234,8 +305,8 @@ export function ScheduleUpload({
       {commitments.length > 0 && (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <TimeField label="Day starts" minutes={dayStart} onChange={setDayStart} />
-            <TimeField label="Day ends" minutes={dayEnd} onChange={setDayEnd} />
+            <TimeField label="Day starts" minutes={dayStart} onChange={updateDayStart} />
+            <TimeField label="Day ends" minutes={dayEnd} onChange={updateDayEnd} />
           </div>
 
           <ul className="space-y-2">
