@@ -18,6 +18,7 @@ export interface CalendarCourse {
 interface WeeklyCalendarProps {
   availability: AvailabilityRange[];
   commitments: ScheduleCommitment[];
+  commitmentsAreConstraints?: boolean;
   courses: CalendarCourse[];
   compact?: boolean;
   onSelectCourse?: (offering: CourseOffering) => void;
@@ -115,6 +116,7 @@ function placeBlocks(
 export function WeeklyCalendar({
   availability,
   commitments,
+  commitmentsAreConstraints = false,
   courses,
   compact = false,
   onSelectCourse,
@@ -187,9 +189,16 @@ export function WeeklyCalendar({
                     key={`${commitment.id}-${day.code}`}
                     className="absolute inset-x-1 overflow-hidden rounded-md border border-line bg-commitment-bg px-1 text-[11px] text-commitment"
                     style={blockStyle(commitment.startMinutes, commitment.endMinutes, start, span)}
-                    title={commitment.title}
+                    title={
+                      commitmentsAreConstraints
+                        ? `${commitment.title} · availability constraint`
+                        : commitment.title
+                    }
                   >
                     <span className="font-medium">{commitment.title}</span>
+                    {commitmentsAreConstraints && (
+                      <span className="block">Constraint</span>
+                    )}
                     <span className="block">
                       {formatClock(commitment.startMinutes)}–{formatClock(commitment.endMinutes)}
                     </span>

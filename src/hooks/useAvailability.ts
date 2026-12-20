@@ -1,37 +1,97 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_DRAFT,
+  latestReusableSchedule,
   readStoredAvailability,
   readStoredImports,
   writeStoredAvailability,
   writeStoredImports,
   type AvailabilityDraft,
+  type StoredImportedSchedule,
+  type StoredImportsState,
   type StoredTermImport,
 } from "../lib/availabilityStorage";
 import type { AvailabilityRange, ScheduleCommitment } from "../types/course";
+import { DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
+
+export interface ImportedScheduleMeta {
+  scheduleId: string;
+  filename: string;
+  source: "ics" | "csv";
+  originTermId: string;
+  reused: boolean;
+  dayStartMinutes: number;
+  dayEndMinutes: number;
+}
+
+export interface PreviousImportedSchedule {
+  filename: string;
+  originTermId: string;
+  commitmentCount: number;
+}
+
+function emptyTerm(): StoredTermImport {
+  return { scheduleId: null, appliedRanges: null, reused: false };
+}
+
+function scheduleForTerm(state: StoredImportsState, termId: string): StoredImportedSchedule | null {
+  const scheduleId = state.terms[termId]?.scheduleId;
+  if (!scheduleId) {
+    return null;
+  }
+  return state.schedules.find((schedule) => schedule.id === scheduleId) ?? null;
+}
 
 export function useAvailability(termId: string) {
   const [manualRanges, setManualRanges] = useState<AvailabilityRange[]>(
     () => readStoredAvailability().ranges,
   );
   const [draft, setDraftState] = useState<AvailabilityDraft>(() => readStoredAvailability().draft);
-  const [importsByTerm, setImportsByTerm] = useState<Record<string, StoredTermImport>>(() =>
-    readStoredImports(),
-  );
+  const [imports, setImports] = useState<StoredImportsState>(() => readStoredImports());
 
   useEffect(() => {
     writeStoredAvailability({ ranges: manualRanges, draft });
   }, [manualRanges, draft]);
 
   useEffect(() => {
-    writeStoredImports(importsByTerm);
-  }, [importsByTerm]);
+    writeStoredImports(imports);
+  }, [imports]);
 
-  const termImport = termId ? importsByTerm[termId] : undefined;
-  const commitments = termImport?.commitments ?? [];
+  const termImport = termId ? (imports.terms[termId] ?? emptyTerm()) : emptyTerm();
+  const activeSchedule = termId ? scheduleForTerm(imports, termId) : null;
+  const commitments = activeSchedule?.commitments ?? [];
+  const previousSchedule = termId ? latestReusableSchedule(imports, termId) : null;
   const ranges = useMemo(
-    () => (termImport?.appliedRanges ? termImport.appliedRanges : manualRanges),
-    [manualRanges, termImport],
+    () => (termImport.appliedRanges ? termImport.appliedRanges : manualRanges),
+    [manualRanges, termImport.appliedRanges],
+  );
+
+  const importMeta = useMemo<ImportedScheduleMeta | null>(
+    () =>
+      activeSchedule
+        ? {
+            scheduleId: activeSchedule.id,
+            filename: activeSchedule.filename,
+            source: activeSchedule.source,
+            originTermId: activeSchedule.originTermId,
+            reused: termImport.reused,
+            dayStartMinutes: activeSchedule.dayStartMinutes,
+            dayEndMinutes: activeSchedule.dayEndMinutes,
+          }
+        : null,
+    [activeSchedule, termImport.reused],
+  );
+
+  const reusableSchedule = useMemo<PreviousImportedSchedule | null>(
+    () =>
+      !activeSchedule && previousSchedule
+        ? {
+            filename: previousSchedule.filename,
+            originTermId: previousSchedule.originTermId,
+            commitmentCount: previousSchedule.commitments.length,
+          }
+        : null,
+    [activeSchedule, previousSchedule],
   );
 
   function setDraft(next: AvailabilityDraft | ((current: AvailabilityDraft) => AvailabilityDraft)) {
@@ -43,12 +103,15 @@ export function useAvailability(termId: string) {
   }
 
   function setRanges(next: AvailabilityRange[]) {
-    if (termId && importsByTerm[termId]?.appliedRanges) {
-      setImportsByTerm((current) => ({
+    if (termId && imports.terms[termId]?.appliedRanges) {
+      setImports((current) => ({
         ...current,
-        [termId]: {
-          commitments: current[termId]?.commitments ?? [],
-          appliedRanges: next,
+        terms: {
+          ...current.terms,
+          [termId]: {
+            ...(current.terms[termId] ?? emptyTerm()),
+            appliedRanges: next,
+          },
         },
       }));
       return;
@@ -60,35 +123,144 @@ export function useAvailability(termId: string) {
     if (!termId) {
       return;
     }
-    setImportsByTerm((current) => ({
+    setImports((current) => ({
       ...current,
-      [termId]: {
-        commitments: current[termId]?.commitments ?? [],
-        appliedRanges: next,
+      terms: {
+        ...current.terms,
+        [termId]: {
+          ...(current.terms[termId] ?? emptyTerm()),
+          appliedRanges: next,
+        },
       },
     }));
+  }
+
+  function replaceTermSchedule(
+    current: StoredImportsState,
+    schedule: StoredImportedSchedule,
+    reused: boolean,
+  ): StoredImportsState {
+    const previousId = current.terms[termId]?.scheduleId;
+    const schedules = current.schedules.filter((item) => item.id !== schedule.id);
+    const nextSchedules = [...schedules, schedule];
+    const terms = {
+      ...current.terms,
+      [termId]: {
+        scheduleId: schedule.id,
+        appliedRanges: current.terms[termId]?.appliedRanges ?? null,
+        reused,
+      },
+    };
+    const stillUsed = Object.values(terms).some((term) => term.scheduleId === previousId);
+    return {
+      schedules: previousId && previousId !== schedule.id && !stillUsed
+        ? nextSchedules.filter((item) => item.id !== previousId)
+        : nextSchedules,
+      terms,
+    };
+  }
+
+  function saveImportedSchedule(input: {
+    filename: string;
+    source: "ics" | "csv";
+    commitments: ScheduleCommitment[];
+    dayStartMinutes?: number;
+    dayEndMinutes?: number;
+  }) {
+    if (!termId) {
+      return;
+    }
+    const schedule: StoredImportedSchedule = {
+      id: crypto.randomUUID(),
+      filename: input.filename,
+      source: input.source,
+      originTermId: termId,
+      importedAt: new Date().toISOString(),
+      dayStartMinutes: input.dayStartMinutes ?? DEFAULT_DAY_START,
+      dayEndMinutes: input.dayEndMinutes ?? DEFAULT_DAY_END,
+      commitments: input.commitments,
+    };
+    setImports((current) => replaceTermSchedule(current, schedule, false));
   }
 
   function setCommitments(next: ScheduleCommitment[]) {
     if (!termId) {
       return;
     }
-    setImportsByTerm((current) => ({
-      ...current,
-      [termId]: {
-        commitments: next,
-        appliedRanges: current[termId]?.appliedRanges ?? null,
-      },
-    }));
+    setImports((current) => {
+      const existing = scheduleForTerm(current, termId);
+      if (!existing) {
+        if (next.length === 0) {
+          return current;
+        }
+        return replaceTermSchedule(
+          current,
+          {
+            id: crypto.randomUUID(),
+            filename: "Imported schedule",
+            source: next[0]?.source === "csv" ? "csv" : "ics",
+            originTermId: termId,
+            importedAt: new Date().toISOString(),
+            dayStartMinutes: DEFAULT_DAY_START,
+            dayEndMinutes: DEFAULT_DAY_END,
+            commitments: next,
+          },
+          false,
+        );
+      }
+      return {
+        ...current,
+        schedules: current.schedules.map((schedule) =>
+          schedule.id === existing.id ? { ...schedule, commitments: next } : schedule,
+        ),
+      };
+    });
+  }
+
+  function updateImportHours(dayStartMinutes: number, dayEndMinutes: number) {
+    if (!termId) {
+      return;
+    }
+    setImports((current) => {
+      const existing = scheduleForTerm(current, termId);
+      if (!existing) {
+        return current;
+      }
+      return {
+        ...current,
+        schedules: current.schedules.map((schedule) =>
+          schedule.id === existing.id ? { ...schedule, dayStartMinutes, dayEndMinutes } : schedule,
+        ),
+      };
+    });
+  }
+
+  function reusePreviousSchedule() {
+    if (!termId || !previousSchedule) {
+      return;
+    }
+    const schedule: StoredImportedSchedule = {
+      ...previousSchedule,
+      id: crypto.randomUUID(),
+      importedAt: new Date().toISOString(),
+      commitments: previousSchedule.commitments.map((commitment) => ({
+        ...commitment,
+        id: crypto.randomUUID(),
+      })),
+    };
+    setImports((current) => replaceTermSchedule(current, schedule, true));
   }
 
   function clearAvailability() {
-    if (termId && importsByTerm[termId]?.appliedRanges) {
-      setImportsByTerm((current) => ({
+    if (termId && imports.terms[termId]?.appliedRanges) {
+      setImports((current) => ({
         ...current,
-        [termId]: {
-          commitments: current[termId]?.commitments ?? [],
-          appliedRanges: [],
+        terms: {
+          ...current.terms,
+          [termId]: {
+            ...(current.terms[termId] ?? emptyTerm()),
+            appliedRanges: [],
+          },
         },
       }));
     } else {
@@ -101,10 +273,22 @@ export function useAvailability(termId: string) {
     if (!termId) {
       return;
     }
-    setImportsByTerm((current) => ({
-      ...current,
-      [termId]: { commitments: [], appliedRanges: null },
-    }));
+    setImports((current) => {
+      const previousId = current.terms[termId]?.scheduleId ?? null;
+      const terms = {
+        ...current.terms,
+        [termId]: emptyTerm(),
+      };
+      const stillUsed = previousId
+        ? Object.values(terms).some((term) => term.scheduleId === previousId)
+        : false;
+      return {
+        schedules: previousId && !stillUsed
+          ? current.schedules.filter((schedule) => schedule.id !== previousId)
+          : current.schedules,
+        terms,
+      };
+    });
     resetDraft();
   }
 
@@ -117,6 +301,11 @@ export function useAvailability(termId: string) {
     resetDraft,
     commitments,
     setCommitments,
+    importMeta,
+    reusableSchedule,
+    saveImportedSchedule,
+    updateImportHours,
+    reusePreviousSchedule,
     clearAvailability,
     clearImport,
   };

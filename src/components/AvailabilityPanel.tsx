@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ImportedScheduleMeta, PreviousImportedSchedule } from "../hooks/useAvailability";
 import type { AvailabilityDraft } from "../lib/availabilityStorage";
 import type { AvailabilityRange, ScheduleCommitment } from "../types/course";
 import { AvailabilityPicker } from "./AvailabilityPicker";
@@ -13,7 +14,17 @@ interface AvailabilityPanelProps {
   onApplyAvailability: (ranges: AvailabilityRange[]) => void;
   onClearAvailability: () => void;
   commitments: ScheduleCommitment[];
+  importMeta: ImportedScheduleMeta | null;
+  reusableSchedule: PreviousImportedSchedule | null;
+  originTermLabel?: string;
   onCommitmentsChange: (commitments: ScheduleCommitment[]) => void;
+  onSaveImport: (input: {
+    filename: string;
+    source: "ics" | "csv";
+    commitments: ScheduleCommitment[];
+  }) => void;
+  onImportHoursChange: (dayStartMinutes: number, dayEndMinutes: number) => void;
+  onReuseSchedule: () => void;
   onClearImport: () => void;
 }
 
@@ -25,7 +36,13 @@ export function AvailabilityPanel({
   onApplyAvailability,
   onClearAvailability,
   commitments,
+  importMeta,
+  reusableSchedule,
+  originTermLabel,
   onCommitmentsChange,
+  onSaveImport,
+  onImportHoursChange,
+  onReuseSchedule,
   onClearImport,
 }: AvailabilityPanelProps) {
   const [tab, setTab] = useState<"manual" | "import">("manual");
@@ -84,7 +101,13 @@ export function AvailabilityPanel({
         <div hidden={tab !== "import"}>
           <ScheduleUpload
             commitments={commitments}
+            importMeta={importMeta}
+            reusableSchedule={reusableSchedule}
+            originTermLabel={originTermLabel}
             onCommitmentsChange={onCommitmentsChange}
+            onSaveImport={onSaveImport}
+            onImportHoursChange={onImportHoursChange}
+            onReuseSchedule={onReuseSchedule}
             onApplyAvailability={onApplyAvailability}
             onClearImport={clearImport}
           />

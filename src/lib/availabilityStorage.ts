@@ -3,7 +3,8 @@ import { DEFAULT_DAY_END, DEFAULT_DAY_START } from "../types/course";
 import { DEFAULT_TIME_FORMAT, isTimeFormat, type TimeFormat } from "./timeFormat";
 
 const AVAILABILITY_KEY = "williams-course-finder:availability:v1";
-const IMPORTS_KEY = "williams-course-finder:imports:v1";
+const IMPORTS_KEY = "williams-course-finder:imports:v2";
+const LEGACY_IMPORTS_KEY = "williams-course-finder:imports:v1";
 const TIME_FORMAT_KEY = "williams-course-finder:time-format:v1";
 
 const DAY_CODES: DayCode[] = ["M", "T", "W", "R", "F"];
@@ -19,9 +20,26 @@ export interface StoredAvailability {
   draft: AvailabilityDraft;
 }
 
-export interface StoredTermImport {
+export interface StoredImportedSchedule {
+  id: string;
+  filename: string;
+  source: "ics" | "csv";
+  originTermId: string;
+  importedAt: string;
+  dayStartMinutes: number;
+  dayEndMinutes: number;
   commitments: ScheduleCommitment[];
+}
+
+export interface StoredTermImport {
+  scheduleId: string | null;
   appliedRanges: AvailabilityRange[] | null;
+  reused: boolean;
+}
+
+export interface StoredImportsState {
+  schedules: StoredImportedSchedule[];
+  terms: Record<string, StoredTermImport>;
 }
 
 export const DEFAULT_DRAFT: AvailabilityDraft = {
@@ -133,42 +151,121 @@ export function writeStoredAvailability(value: StoredAvailability): void {
   writeJson(AVAILABILITY_KEY, value);
 }
 
-export function readStoredImports(): Record<string, StoredTermImport> {
-  const parsed = readJson(IMPORTS_KEY);
-  if (!parsed || typeof parsed !== "object") {
-    return {};
+function parseSchedule(value: unknown): StoredImportedSchedule | null {
+  if (!value || typeof value !== "object") {
+    return null;
   }
-  const result: Record<string, StoredTermImport> = {};
-  for (const [termId, value] of Object.entries(parsed as Record<string, unknown>)) {
-    if (Array.isArray(value)) {
-      result[termId] = {
-        commitments: value
-          .map(parseCommitment)
-          .filter((commitment): commitment is ScheduleCommitment => commitment !== null),
-        appliedRanges: null,
-      };
-      continue;
-    }
-    if (!value || typeof value !== "object") {
-      continue;
-    }
-    const stored = value as StoredTermImport;
-    result[termId] = {
-      commitments: Array.isArray(stored.commitments)
-        ? stored.commitments
-            .map(parseCommitment)
-            .filter((commitment): commitment is ScheduleCommitment => commitment !== null)
-        : [],
-      appliedRanges: Array.isArray(stored.appliedRanges)
-        ? stored.appliedRanges.map(parseRange).filter((range): range is AvailabilityRange => range !== null)
-        : null,
-    };
+  const stored = value as StoredImportedSchedule;
+  if (typeof stored.id !== "string" || typeof stored.originTermId !== "string") {
+    return null;
   }
-  return result;
+  const commitments = Array.isArray(stored.commitments)
+    ? stored.commitments
+        .map(parseCommitment)
+        .filter((commitment): commitment is ScheduleCommitment => commitment !== null)
+    : [];
+  if (commitments.length === 0) {
+    return null;
+  }
+  return {
+    id: stored.id,
+    filename: typeof stored.filename === "string" && stored.filename ? stored.filename : "Imported schedule",
+    source: stored.source === "csv" ? "csv" : "ics",
+    originTermId: stored.originTermId,
+    importedAt: typeof stored.importedAt === "string" ? stored.importedAt : "",
+    dayStartMinutes: isMinutes(stored.dayStartMinutes) ? stored.dayStartMinutes : DEFAULT_DAY_START,
+    dayEndMinutes: isMinutes(stored.dayEndMinutes) ? stored.dayEndMinutes : DEFAULT_DAY_END,
+    commitments,
+  };
 }
 
-export function writeStoredImports(value: Record<string, StoredTermImport>): void {
+function migrateLegacyImports(parsed: Record<string, unknown>): StoredImportsState {
+  const schedules: StoredImportedSchedule[] = [];
+  const terms: Record<string, StoredTermImport> = {};
+  for (const [termId, value] of Object.entries(parsed)) {
+    const commitments = Array.isArray(value)
+      ? value.map(parseCommitment).filter((commitment): commitment is ScheduleCommitment => commitment !== null)
+      : value && typeof value === "object" && Array.isArray((value as { commitments?: unknown }).commitments)
+        ? ((value as { commitments: unknown[] }).commitments
+            .map(parseCommitment)
+            .filter((commitment): commitment is ScheduleCommitment => commitment !== null))
+        : [];
+    const appliedRanges =
+      value && typeof value === "object" && Array.isArray((value as { appliedRanges?: unknown }).appliedRanges)
+        ? ((value as { appliedRanges: unknown[] }).appliedRanges
+            .map(parseRange)
+            .filter((range): range is AvailabilityRange => range !== null))
+        : null;
+    if (commitments.length === 0 && !appliedRanges) {
+      continue;
+    }
+    const scheduleId = `legacy-${termId}`;
+    if (commitments.length > 0) {
+      schedules.push({
+        id: scheduleId,
+        filename: "Imported schedule",
+        source: commitments[0]?.source === "csv" ? "csv" : "ics",
+        originTermId: termId,
+        importedAt: "",
+        dayStartMinutes: DEFAULT_DAY_START,
+        dayEndMinutes: DEFAULT_DAY_END,
+        commitments,
+      });
+    }
+    terms[termId] = {
+      scheduleId: commitments.length > 0 ? scheduleId : null,
+      appliedRanges,
+      reused: false,
+    };
+  }
+  return { schedules, terms };
+}
+
+export function readStoredImports(): StoredImportsState {
+  const current = readJson(IMPORTS_KEY);
+  if (current && typeof current === "object" && !Array.isArray(current)) {
+    const stored = current as StoredImportsState;
+    const schedules = Array.isArray(stored.schedules)
+      ? stored.schedules.map(parseSchedule).filter((schedule): schedule is StoredImportedSchedule => schedule !== null)
+      : [];
+    const terms: Record<string, StoredTermImport> = {};
+    if (stored.terms && typeof stored.terms === "object") {
+      for (const [termId, value] of Object.entries(stored.terms)) {
+        if (!value || typeof value !== "object") {
+          continue;
+        }
+        terms[termId] = {
+          scheduleId: typeof value.scheduleId === "string" ? value.scheduleId : null,
+          appliedRanges: Array.isArray(value.appliedRanges)
+            ? value.appliedRanges.map(parseRange).filter((range): range is AvailabilityRange => range !== null)
+            : null,
+          reused: value.reused === true,
+        };
+      }
+    }
+    return { schedules, terms };
+  }
+
+  const legacy = readJson(LEGACY_IMPORTS_KEY);
+  if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
+    return migrateLegacyImports(legacy as Record<string, unknown>);
+  }
+  return { schedules: [], terms: {} };
+}
+
+export function writeStoredImports(value: StoredImportsState): void {
   writeJson(IMPORTS_KEY, value);
+}
+
+export function latestReusableSchedule(
+  state: StoredImportsState,
+  termId: string,
+): StoredImportedSchedule | null {
+  const currentId = state.terms[termId]?.scheduleId;
+  const candidates = state.schedules
+    .filter((schedule) => schedule.id !== currentId && schedule.commitments.length > 0)
+    .sort((left, right) => right.importedAt.localeCompare(left.importedAt));
+  return candidates[0] ?? null;
 }
 
 export function readStoredTimeFormat(): TimeFormat {

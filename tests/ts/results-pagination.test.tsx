@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CourseResults } from "../../src/components/CourseResults";
 import { ScheduleImport } from "../../src/components/ScheduleImport";
+import type { ImportedScheduleMeta } from "../../src/hooks/useAvailability";
 import type { MatchResult, ScheduleCommitment } from "../../src/types/course";
+import { DEFAULT_DAY_END, DEFAULT_DAY_START } from "../../src/types/course";
 import { course } from "./helpers";
 
 function result(index: number): MatchResult {
@@ -100,15 +102,33 @@ describe("results pagination", () => {
 
 function ImportHarness() {
   const [commitments, setCommitments] = useState<ScheduleCommitment[]>([]);
+  const [importMeta, setImportMeta] = useState<ImportedScheduleMeta | null>(null);
   const [cleared, setCleared] = useState(false);
   return (
     <>
       <ScheduleImport
         commitments={commitments}
+        importMeta={importMeta}
+        reusableSchedule={null}
         onCommitmentsChange={setCommitments}
+        onSaveImport={({ filename, source, commitments: next }) => {
+          setCommitments(next);
+          setImportMeta({
+            scheduleId: "imported",
+            filename,
+            source,
+            originTermId: "2026-fall",
+            reused: false,
+            dayStartMinutes: DEFAULT_DAY_START,
+            dayEndMinutes: DEFAULT_DAY_END,
+          });
+        }}
+        onImportHoursChange={() => undefined}
+        onReuseSchedule={() => undefined}
         onApplyAvailability={() => undefined}
         onClearImport={() => {
           setCommitments([]);
+          setImportMeta(null);
           setCleared(true);
         }}
       />

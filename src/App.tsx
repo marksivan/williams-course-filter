@@ -27,6 +27,7 @@ export default function App() {
     useCourseData();
   const availability = useAvailability(selectedTermId);
   const { ranges, setRanges, draft, setDraft, commitments, setCommitments } = availability;
+  const originTermLabel = terms.find((term) => term.id === availability.importMeta?.originTermId)?.label;
   const { filters, setFilters, results } = useCourseSearch(courses, ranges);
   const saved = useSavedCourses(selectedTermId, courses);
   const { theme, toggleTheme } = useTheme();
@@ -123,7 +124,13 @@ export default function App() {
         onApplyAvailability={availability.applyImportedAvailability}
         onClearAvailability={availability.clearAvailability}
         commitments={commitments}
+        importMeta={availability.importMeta}
+        reusableSchedule={availability.reusableSchedule}
+        originTermLabel={originTermLabel}
         onCommitmentsChange={setCommitments}
+        onSaveImport={availability.saveImportedSchedule}
+        onImportHoursChange={availability.updateImportHours}
+        onReuseSchedule={availability.reusePreviousSchedule}
         onClearImport={availability.clearImport}
       />
       <FilterPanel courses={courses} filters={filters} onChange={setFilters} />
@@ -176,7 +183,13 @@ export default function App() {
               onApplyAvailability={availability.applyImportedAvailability}
               onClearAvailability={availability.clearAvailability}
               commitments={commitments}
+              importMeta={availability.importMeta}
+              reusableSchedule={availability.reusableSchedule}
+              originTermLabel={originTermLabel}
               onCommitmentsChange={setCommitments}
+              onSaveImport={availability.saveImportedSchedule}
+              onImportHoursChange={availability.updateImportHours}
+              onReuseSchedule={availability.reusePreviousSchedule}
               onClearImport={availability.clearImport}
             />
           </div>
@@ -215,6 +228,7 @@ export default function App() {
                 <WeeklyCalendar
                   availability={ranges}
                   commitments={commitments}
+                  commitmentsAreConstraints={availability.importMeta?.reused === true}
                   courses={calendarCourses}
                   onSelectCourse={setSelectedOffering}
                   selectedOfferingId={selectedOffering?.id ?? null}
