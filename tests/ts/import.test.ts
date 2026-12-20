@@ -42,6 +42,7 @@ describe("schedule import", () => {
     const parsed = parseScheduleFile("schedule.pdf", "%PDF", "application/pdf");
     expect(parsed.commitments).toHaveLength(0);
     expect(parsed.warnings[0]).toMatch(/Unsupported file type/);
+    expect(parseScheduleFile("notes.txt", "hello", "text/plain").warnings[0]).toMatch(/Unsupported file type/);
   });
 
   it("rejects empty and malformed schedule files", () => {
