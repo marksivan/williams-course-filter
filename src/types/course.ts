@@ -32,6 +32,12 @@ export interface CrossListing {
   url: string;
 }
 
+export interface InstructorLink {
+  name: string;
+  factrakProfessorId?: number;
+  factrakProfileUrl?: string;
+}
+
 export interface CourseSection {
   id: string;
   academicYear: string;
@@ -44,6 +50,8 @@ export interface CourseSection {
   title: string;
   shortTitle: string;
   instructors: string[];
+  instructorUnixIds?: Array<string | null>;
+  instructorLinks?: InstructorLink[];
   meetings: Meeting[];
   division: Division | null;
   requirements: {

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useTimeFormat } from "../context/TimeFormatContext";
 import { meetingsHaveUnknownTime } from "../lib/availability";
 import { activeAliases } from "../lib/crosslist";
+import { verifiedFactrakProfileUrl } from "../lib/factrak";
 import {
   consentLabel,
   consentTone,
@@ -13,7 +14,7 @@ import {
   offeringCode,
   offeringIdentifier,
 } from "../lib/format";
-import type { MatchResult, Meeting } from "../types/course";
+import type { InstructorLink, MatchResult, Meeting } from "../types/course";
 
 interface CourseCardProps {
   result: MatchResult;
@@ -95,7 +96,7 @@ export function CourseCard({
       </h3>
       <div className="mt-0.5 flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm text-muted">
-          {course.instructors.length > 0 ? course.instructors.join(", ") : "Instructor TBA"}
+          <InstructorNames course={course} />
           {" · "}
           {courseTypeLabel(course.sectionType)}
         </p>
@@ -205,6 +206,46 @@ export function CourseCard({
         </div>
       )}
     </article>
+  );
+}
+
+function InstructorNames({ course }: { course: MatchResult["course"] }) {
+  const instructors: InstructorLink[] =
+    course.instructorLinks && course.instructorLinks.length === course.instructors.length
+      ? course.instructorLinks
+      : course.instructors.map((name) => ({ name }));
+
+  if (instructors.length === 0) {
+    return <>Instructor TBA</>;
+  }
+
+  return (
+    <>
+      {instructors.map((instructor, index) => {
+        const profileUrl = verifiedFactrakProfileUrl(
+          instructor.factrakProfessorId,
+          instructor.factrakProfileUrl,
+        );
+        return (
+          <span key={`${course.id}-instructor-${index}`}>
+            {index > 0 ? ", " : null}
+            {profileUrl ? (
+              <a
+                href={profileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-sm text-muted no-underline hover:underline"
+              >
+                {instructor.name}
+                <ExternalLink className="ml-0.5 inline h-3 w-3 align-[-0.1em]" aria-hidden="true" />
+              </a>
+            ) : (
+              instructor.name
+            )}
+          </span>
+        );
+      })}
+    </>
   );
 }
 

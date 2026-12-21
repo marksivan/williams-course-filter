@@ -99,6 +99,7 @@ class CourseSection:
     cross_listed: list[dict] = field(default_factory=list)
     component_role: str = "standalone"
     requires_secondary: bool = False
+    instructor_unix_ids: list[str | None] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -113,6 +114,11 @@ class CourseSection:
             "title": self.title,
             "shortTitle": self.short_title,
             "instructors": self.instructors,
+            **(
+                {"instructorUnixIds": self.instructor_unix_ids}
+                if any(self.instructor_unix_ids)
+                else {}
+            ),
             "meetings": [meeting.to_dict() for meeting in self.meetings],
             "division": self.division,
             "requirements": {
@@ -375,15 +381,32 @@ def parse_division_and_requirements(cell: Tag | None) -> tuple[str | None, bool,
     return division, ws, dpe, qfr
 
 
-def parse_instructors(cell: Tag | None) -> list[str]:
+UNIX_PROFILE_RE = re.compile(r"/profile/([A-Za-z][A-Za-z0-9]{1,15})/?$", re.IGNORECASE)
+
+
+def instructor_unix_id(href: str | None) -> str | None:
+    if not href:
+        return None
+    match = UNIX_PROFILE_RE.search(urlparse(href).path)
+    return match.group(1).lower() if match else None
+
+
+def parse_instructor_entries(cell: Tag | None) -> list[tuple[str, str | None]]:
     if cell is None:
         return []
-    links = [normalize_space(link.get_text(" ", strip=True)) for link in cell.find_all("a")]
-    names = [name for name in links if name]
-    if names:
-        return names
+    entries: list[tuple[str, str | None]] = []
+    for link in cell.find_all("a"):
+        name = normalize_space(link.get_text(" ", strip=True))
+        if name:
+            entries.append((name, instructor_unix_id(link.get("href"))))
+    if entries:
+        return entries
     text = normalize_space(cell.get_text(" ", strip=True))
-    return [text] if text else []
+    return [(text, None)] if text else []
+
+
+def parse_instructors(cell: Tag | None) -> list[str]:
+    return [name for name, _unix_id in parse_instructor_entries(cell)]
 
 
 def parse_course_code(text: str) -> dict:
@@ -451,7 +474,8 @@ def parse_catalog_list(html: str, academic_year: str, terms_by_strm: dict[str, d
                 section_type=parsed["section_type"],
                 title=parsed["title"],
                 short_title=parsed["title"],
-                instructors=parse_instructors(row.select_one(".instructors")),
+                instructors=[name for name, _unix_id in parse_instructor_entries(row.select_one(".instructors"))],
+                instructor_unix_ids=[unix_id for _name, unix_id in parse_instructor_entries(row.select_one(".instructors"))],
                 meetings=meetings,
                 division=division,
                 writing_skills=ws,
@@ -491,6 +515,7 @@ def parse_registrar_hours(html: str) -> dict[str, dict]:
             class_number = normalize_space(row.select_one(".classnumber").get_text(" ", strip=True) if row.select_one(".classnumber") else "")
             classroom = normalize_space(row.select_one(".classrooms").get_text(" ", strip=True) if row.select_one(".classrooms") else "")
             times = normalize_space(row.select_one(".times").get_text(" ", strip=True) if row.select_one(".times") else "")
+            instructor_entries = parse_instructor_entries(row.select_one(".instructors"))
             key = f"{strm}:{class_number}" if class_number else f"{strm}:{code}"
             records[key] = {
                 "strm": strm,
@@ -500,6 +525,8 @@ def parse_registrar_hours(html: str) -> dict[str, dict]:
                 "times": times,
                 "cancelled": classroom.lower() == "cancelled" or times.lower() == "cancelled",
                 "crsid": extract_crsid(link.get("href")),
+                "instructors": [name for name, _unix_id in instructor_entries],
+                "instructorUnixIds": [unix_id for _name, unix_id in instructor_entries],
             }
     if not records:
         raise ParseError("Registrar class-hours page did not contain course rows")
@@ -521,6 +548,13 @@ def merge_registrar_details(sections: Iterable[CourseSection], registrar: dict[s
                 section.meetings[0].classroom = extra["classroom"]
         if extra.get("crsid") and not section.crsid:
             section.crsid = extra["crsid"]
+        registrar_unix_ids = extra.get("instructorUnixIds") or []
+        if (
+            registrar_unix_ids
+            and len(registrar_unix_ids) == len(section.instructors)
+            and not any(section.instructor_unix_ids)
+        ):
+            section.instructor_unix_ids = list(registrar_unix_ids)
 
 
 def attach_cross_listings(sections: list[CourseSection]) -> None:

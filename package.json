@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "scrape": "python3 scripts/scrape.py",
+    "factrak-mapping": "python3 scripts/factrak_mapping.py",
     "validate-data": "python3 scripts/validate.py"
   },
   "dependencies": {

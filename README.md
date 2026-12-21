@@ -53,6 +53,8 @@ The scraper reads the official public pages:
 
 `robots.txt` on both hosts allows these paths. The scraper checks that permission before requesting pages, waits between requests, uses timeouts, and caches successful responses.
 
+Instructor names link to WSO Factrak profiles only when a verified professor ID is available. WSO identifies professors by numeric user ID, and the profile path is `https://wso.williams.edu/factrak/professor/{id}`. The professor listing API requires a Bearer token, so Course Finder does not call WSO from the browser and does not guess IDs. `scripts/factrak_mapping.py` refreshes `public/data/factrak-professors.json` only when `WSO_API_TOKEN` is set. The saved directory keeps professor ID, name, unix ID, and nickname. Ratings and reviews are not stored. Names that are missing or ambiguous stay plain text. Opening a profile lets WSO handle its own login.
+
 The catalog class grid is server-rendered HTML (`ul.Rtable` rows), not a `<table>`. Each row id begins with a term code such as `1271` for Fall 2026. Cross-listed prefixes share a `crsid` in the course detail URL. Lab and conference sections are treated as required secondary components when the same course also has a primary section.
 
 Newly published semesters are detected from the catalog homepage term list and from term codes in the class grid, so a new semester does not require a source-code change.
@@ -63,6 +65,7 @@ Refresh locally with:
 
 ```bash
 python3 scripts/scrape.py
+python3 scripts/factrak_mapping.py
 python3 scripts/validate.py
 ```
 
@@ -74,7 +77,7 @@ To rebuild JSON from saved HTML instead of fetching:
 python3 scripts/scrape.py --html-dir /path/to/saved-html
 ```
 
-The GitHub Actions workflow `Update data and deploy` runs daily and can also be started manually. It scrapes, validates, commits refreshed JSON when the data changed, builds the React app, and deploys to GitHub Pages. If scraping fails, the workflow validates and publishes the last successful dataset.
+The GitHub Actions workflow `Update data and deploy` runs daily and can also be started manually. It scrapes, refreshes Factrak professor mappings when the `WSO_API_TOKEN` secret is available, validates, commits refreshed JSON when the data changed, builds the React app, and deploys to GitHub Pages. If scraping fails, the workflow validates and publishes the last successful dataset. If the mapping refresh cannot run, the last professor directory is kept and unmatched instructor names stay plain text.
 
 ## Deployment
 

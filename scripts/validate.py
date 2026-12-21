@@ -85,6 +85,22 @@ def validate_course(course: dict) -> None:
         validate_meeting(meeting, course_id)
     if not str(course["url"]).startswith("https://catalog.williams.edu/"):
         raise ValidationError(f"{course_id} is missing an official catalog URL")
+    instructor_links = course.get("instructorLinks")
+    if instructor_links is not None:
+        if not isinstance(instructor_links, list) or len(instructor_links) != len(course["instructors"]):
+            raise ValidationError(f"{course_id} instructorLinks must align with instructors")
+        for link in instructor_links:
+            if not isinstance(link, dict) or link.get("name") not in course["instructors"]:
+                raise ValidationError(f"{course_id} has an invalid instructor link")
+            professor_id = link.get("factrakProfessorId")
+            profile_url = link.get("factrakProfileUrl")
+            if professor_id is None and profile_url is None:
+                continue
+            if not isinstance(professor_id, int) or professor_id <= 0:
+                raise ValidationError(f"{course_id} has an invalid Factrak professor ID")
+            expected = f"https://wso.williams.edu/factrak/professor/{professor_id}"
+            if profile_url != expected:
+                raise ValidationError(f"{course_id} has an unverified Factrak profile URL")
 
 
 def validate_dataset(
@@ -101,6 +117,21 @@ def validate_dataset(
         raise ValidationError("terms.json must list at least one semester")
     if not payload.get("updatedAt"):
         raise ValidationError("terms.json must include updatedAt")
+
+    mapping_path = data_dir / "factrak-professors.json"
+    if mapping_path.exists():
+        mapping = load_json(mapping_path)
+        if not isinstance(mapping, dict) or not isinstance(mapping.get("professors"), list):
+            raise ValidationError("factrak-professors.json must include a professors list")
+        for professor in mapping["professors"]:
+            if not isinstance(professor, dict):
+                raise ValidationError("Factrak professor mapping entries must be objects")
+            if set(professor) - {"id", "name", "unixId", "nickname"}:
+                raise ValidationError("Factrak professor mapping contains unsupported fields")
+            if not isinstance(professor.get("id"), int) or professor["id"] <= 0:
+                raise ValidationError("Factrak professor mapping is missing a verified professor ID")
+            if not isinstance(professor.get("name"), str) or not professor["name"].strip():
+                raise ValidationError("Factrak professor mapping is missing a professor name")
 
     summary = {"terms": [], "courseCount": 0}
     for term in terms:

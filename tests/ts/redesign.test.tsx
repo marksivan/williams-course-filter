@@ -54,7 +54,8 @@ describe("course card redesign", () => {
     expect(titleLink).toHaveAttribute("href", "https://catalog.williams.edu/test/detail/?cn=100");
     expect(titleLink).toHaveAttribute("target", "_blank");
     expect(titleLink).toHaveAttribute("rel", "noreferrer");
-    expect(screen.getByText(/Kris Allen · Seminar/)).toBeInTheDocument();
+    expect(screen.getByText("Kris Allen")).toBeInTheDocument();
+    expect(screen.getByText(/Seminar/)).toBeInTheDocument();
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("Instructor consent")).toBeInTheDocument();
     expect(screen.getByText("Mon, Tue, Wed, Thu · 10 AM–12 PM")).toBeInTheDocument();

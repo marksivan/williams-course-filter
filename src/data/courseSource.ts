@@ -1,8 +1,10 @@
+import { EMPTY_FACTRAK_DIRECTORY, parseFactrakDirectory, type FactrakProfessorDirectory } from "../lib/factrak";
 import type { TermDataset, TermsManifest } from "../types/course";
 
 export interface CourseSource {
   loadTerms(): Promise<TermsManifest>;
   loadTerm(file: string): Promise<TermDataset>;
+  loadFactrakProfessors(): Promise<FactrakProfessorDirectory>;
 }
 
 function dataUrl(path: string): string {
@@ -23,5 +25,16 @@ export const staticJsonCourseSource: CourseSource = {
   },
   loadTerm(file: string) {
     return readJson<TermDataset>(file, "Could not load courses.");
+  },
+  async loadFactrakProfessors() {
+    try {
+      const payload = await readJson<unknown>(
+        "factrak-professors.json",
+        "Could not load Factrak professor mappings.",
+      );
+      return parseFactrakDirectory(payload);
+    } catch {
+      return EMPTY_FACTRAK_DIRECTORY;
+    }
   },
 };
