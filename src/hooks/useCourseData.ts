@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { staticJsonCourseSource, type CourseSource } from "../data/courseSource";
+import {
+  annotateCourseInstructors,
+  buildProfessorIndex,
+  type FactrakProfessorDirectory,
+} from "../lib/factrak";
 import { defaultTermId } from "../lib/matching";
 import type { CourseSection, TermInfo } from "../types/course";
 
@@ -20,6 +25,14 @@ export function useCourseData(source: CourseSource = staticJsonCourseSource): Co
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const directoryPromise = useRef<Promise<FactrakProfessorDirectory> | null>(null);
+
+  function loadDirectory() {
+    if (!directoryPromise.current) {
+      directoryPromise.current = source.loadFactrakProfessors();
+    }
+    return directoryPromise.current;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -60,9 +73,10 @@ export function useCourseData(source: CourseSource = staticJsonCourseSource): Co
     setError(null);
     async function loadCourses() {
       try {
-        const dataset = await source.loadTerm(termFile);
+        const [dataset, directory] = await Promise.all([source.loadTerm(termFile), loadDirectory()]);
         if (!cancelled) {
-          setCourses(dataset.courses);
+          const index = buildProfessorIndex(directory);
+          setCourses(dataset.courses.map((course) => annotateCourseInstructors(course, directory, index)));
           setUpdatedAt(dataset.updatedAt);
           setLoading(false);
         }

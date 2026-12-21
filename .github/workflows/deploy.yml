@@ -43,6 +43,12 @@ jobs:
         continue-on-error: true
         run: python3 scripts/scrape.py
 
+      - name: Refresh Factrak professor mappings
+        continue-on-error: true
+        env:
+          WSO_API_TOKEN: ${{ secrets.WSO_API_TOKEN }}
+        run: python3 scripts/factrak_mapping.py
+
       - name: Keep last successful dataset if refresh failed
         if: steps.scrape.outcome != 'success'
         run: |
