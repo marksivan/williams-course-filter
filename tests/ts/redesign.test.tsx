@@ -48,6 +48,12 @@ describe("course card redesign", () => {
 
     expect(screen.getByText("AFR 100 · Section 01")).toBeInTheDocument();
     expect(screen.getByText("The Music of Stevie Wonder")).toBeInTheDocument();
+    const titleLink = screen.getByRole("link", { name: "The Music of Stevie Wonder" });
+    const detailsLink = screen.getByRole("link", { name: "Course details" });
+    expect(titleLink).toHaveAttribute("href", detailsLink.getAttribute("href"));
+    expect(titleLink).toHaveAttribute("href", "https://catalog.williams.edu/test/detail/?cn=100");
+    expect(titleLink).toHaveAttribute("target", "_blank");
+    expect(titleLink).toHaveAttribute("rel", "noreferrer");
     expect(screen.getByText(/Kris Allen · Seminar/)).toBeInTheDocument();
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("Instructor consent")).toBeInTheDocument();
@@ -55,6 +61,9 @@ describe("course card redesign", () => {
 
     await user.click(screen.getByRole("button", { name: "Save course" }));
     expect(onToggleSave).toHaveBeenCalledOnce();
+
+    titleLink.focus();
+    expect(titleLink).toHaveFocus();
   });
 
   it("keeps open enrollment green when consent is required", () => {
