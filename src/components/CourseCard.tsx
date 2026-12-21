@@ -83,7 +83,16 @@ export function CourseCard({
         </button>
       </div>
 
-      <h3 className="mt-1 text-lg font-semibold leading-snug text-ink">{course.title}</h3>
+      <h3 className="mt-1 text-lg font-semibold leading-snug text-ink">
+        <a
+          href={course.url}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-sm text-ink no-underline hover:text-williams-text hover:underline"
+        >
+          {course.title}
+        </a>
+      </h3>
       <div className="mt-0.5 flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm text-muted">
           {course.instructors.length > 0 ? course.instructors.join(", ") : "Instructor TBA"}
