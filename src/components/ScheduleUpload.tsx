@@ -1,7 +1,8 @@
-import { ChevronDown, ExternalLink, Shield, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, CircleHelp, ExternalLink, Shield, Upload } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ImportedScheduleMeta, PreviousImportedSchedule } from "../hooks/useAvailability";
 import {
+  formatWeekRange,
   freeTimeFromCommitments,
   ICS_IMPORT_MODES,
   parseScheduleFile,
@@ -41,6 +42,95 @@ interface SelectedFile {
 }
 
 const WSO_FACTRAK_URL = "https://wso.williams.edu/factrak";
+const GOOGLE_CALENDAR_URL = "https://calendar.google.com/";
+
+type CalendarProvider = "wso" | "google";
+
+const PROVIDERS: {
+  id: CalendarProvider;
+  name: string;
+  detail: string;
+  heading: string;
+  openLabel: string;
+  openUrl: string;
+  steps: string[];
+}[] = [
+  {
+    id: "wso",
+    name: "WSO Factrak",
+    detail: "Class schedule",
+    heading: "How to export from WSO Factrak",
+    openLabel: "Open WSO Factrak",
+    openUrl: WSO_FACTRAK_URL,
+    steps: [
+      "Open WSO Factrak.",
+      "Select Your Courses.",
+      "Select the appropriate semester.",
+      "Click the three-dot menu next to Schedule.",
+      "Select Export to calendar (.ics).",
+      "Import the downloaded file below.",
+    ],
+  },
+  {
+    id: "google",
+    name: "Google Calendar",
+    detail: "Personal schedule",
+    heading: "How to export from Google Calendar",
+    openLabel: "Open Google Calendar",
+    openUrl: GOOGLE_CALENDAR_URL,
+    steps: [
+      "Open Google Calendar on your computer.",
+      "Click the gear icon in the top-right corner.",
+      "Select Settings.",
+      "Select Import & export from the left sidebar.",
+      "Click Export.",
+      "Extract the downloaded ZIP file and upload the desired .ics file.",
+    ],
+  },
+];
+
+function WsoIcon() {
+  return (
+    <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#580087" />
+      <text
+        x="16"
+        y="21"
+        textAnchor="middle"
+        fontFamily="Georgia, serif"
+        fontSize="11"
+        fontWeight="700"
+        fill="#ffffff"
+      >
+        WSO
+      </text>
+    </svg>
+  );
+}
+
+function GoogleCalendarIcon() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-8 w-8" aria-hidden="true">
+      <rect x="4" y="4" width="40" height="40" rx="8" fill="#ffffff" />
+      <path d="M4 12c0-4.4 3.6-8 8-8h8v10H4v-2z" fill="#4285F4" />
+      <path d="M36 4c4.4 0 8 3.6 8 8v2H28V4h8z" fill="#EA4335" />
+      <path d="M4 34v2c0 4.4 3.6 8 8 8h8V34H4z" fill="#FBBC04" />
+      <path d="M28 34h16v2c0 4.4-3.6 8-8 8h-8V34z" fill="#34A853" />
+      <rect x="12" y="12" width="24" height="24" rx="2" fill="#ffffff" />
+      <text
+        x="24"
+        y="30"
+        textAnchor="middle"
+        fontFamily="Arial, sans-serif"
+        fontSize="16"
+        fontWeight="700"
+        fill="#1A73E8"
+      >
+        31
+      </text>
+    </svg>
+  );
+}
 
 function formatFileSize(size: number): string {
   if (size < 1024) {
@@ -63,6 +153,7 @@ export function ScheduleUpload({
   onClearImport,
 }: ScheduleUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const instructionsId = useId();
   const [file, setFile] = useState<SelectedFile | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +161,7 @@ export function ScheduleUpload({
   const [applied, setApplied] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [instructionsOpen, setInstructionsOpen] = useState(false);
+  const [provider, setProvider] = useState<CalendarProvider>("wso");
   const [dayStart, setDayStart] = useState(importMeta?.dayStartMinutes ?? DEFAULT_DAY_START);
   const [dayEnd, setDayEnd] = useState(importMeta?.dayEndMinutes ?? DEFAULT_DAY_END);
   const previousScheduleId = useRef(importMeta?.scheduleId);
@@ -182,6 +274,7 @@ export function ScheduleUpload({
     onClearImport();
   }
 
+  const selectedProvider = PROVIDERS.find((item) => item.id === provider) ?? PROVIDERS[0];
   const filename = importMeta?.filename ?? file?.name ?? null;
   const showFileSize = Boolean(file && filename === file.name);
   const icsOptions: IcsImportOptions | null =
@@ -204,51 +297,67 @@ export function ScheduleUpload({
 
   return (
     <div className="space-y-3">
-      <section className="rounded-xl border border-line bg-page p-3">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-williams-light text-williams-text">
-            <ExternalLink className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-ink">Import from WSO</h3>
-            <p className="mt-0.5 text-sm text-muted">
-              Export your Factrak schedule, then upload the ICS file here.
-            </p>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Calendar provider">
+        {PROVIDERS.map((item) => {
+          const selected = item.id === provider;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={selected}
+              aria-label={`${item.name}, ${item.detail}`}
+              className={`flex min-h-[5.5rem] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center ${
+                selected
+                  ? "border-williams bg-williams-light"
+                  : "border-line bg-page hover:border-williams-secondary"
+              }`}
+              onClick={() => {
+                setProvider(item.id);
+                setInstructionsOpen(false);
+              }}
+            >
+              {item.id === "wso" ? <WsoIcon /> : <GoogleCalendarIcon />}
+              <span className="text-sm font-semibold text-ink">{item.name}</span>
+              <span className="text-xs text-muted">{item.detail}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="rounded-xl border border-line bg-page">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-ink"
+          aria-expanded={instructionsOpen}
+          aria-controls={instructionsId}
+          onClick={() => setInstructionsOpen((current) => !current)}
+        >
+          <CircleHelp className="h-4 w-4 shrink-0 text-williams-text" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{selectedProvider.heading}</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-muted ${instructionsOpen ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
+        {instructionsOpen && (
+          <div id={instructionsId} className="border-t border-line px-3 py-2">
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+              {selectedProvider.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
             <a
-              href={WSO_FACTRAK_URL}
+              href={selectedProvider.openUrl}
               target="_blank"
               rel="noreferrer"
               className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-williams px-3 py-2 text-sm font-medium text-white hover:bg-williams-secondary"
             >
-              Open WSO Factrak
+              {selectedProvider.openLabel}
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
-            <button
-              type="button"
-              className="mt-2 flex items-center gap-1 text-sm font-medium text-williams-text hover:text-williams-secondary"
-              aria-expanded={instructionsOpen}
-              onClick={() => setInstructionsOpen((current) => !current)}
-            >
-              How to export from WSO
-              <ChevronDown className={`h-4 w-4 ${instructionsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-            </button>
-            {instructionsOpen && (
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted">
-                <li>Open WSO Factrak.</li>
-                <li>Select Your Courses.</li>
-                <li>Select the appropriate semester.</li>
-                <li>Click the three-dot menu next to Schedule.</li>
-                <li>Select Export to calendar (.ics).</li>
-                <li>Import the downloaded file below.</li>
-              </ol>
-            )}
           </div>
-        </div>
+        )}
       </section>
-
-      <p className="text-sm text-muted">
-        You can also import an ICS or CSV file from another calendar app.
-      </p>
 
       {reusableSchedule && commitments.length === 0 && (
         <div className="rounded-xl border border-line bg-page p-3">
@@ -360,21 +469,28 @@ export function ScheduleUpload({
             </select>
           </label>
           {icsOptions.mode !== "entire" && (
-            <label className="block text-sm font-medium text-ink">
-              Reference week starts
-              <input
-                type="date"
-                aria-label="Reference week starts"
-                className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
-                value={icsOptions.referenceWeekStart}
-                disabled={!importMeta?.hasIcsSource}
-                onChange={(event) => {
-                  if (event.target.value) {
-                    changeIcsOptions({ referenceWeekStart: event.target.value });
-                  }
-                }}
-              />
-            </label>
+            <div className="space-y-1">
+              <label className="block text-sm font-medium text-ink">
+                Week starting
+                <input
+                  type="date"
+                  aria-label="Week starting"
+                  className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
+                  value={icsOptions.referenceWeekStart}
+                  disabled={!importMeta?.hasIcsSource}
+                  onChange={(event) => {
+                    if (event.target.value) {
+                      changeIcsOptions({ referenceWeekStart: event.target.value });
+                    }
+                  }}
+                />
+              </label>
+              <p className="text-sm text-ink">{formatWeekRange(icsOptions.referenceWeekStart)}</p>
+              <p className="text-sm text-muted">
+                Choose a typical week that represents your schedule. We'll use events from these seven
+                days to determine when you're free.
+              </p>
+            </div>
           )}
           {icsOptions.mode !== "recurring" && (
             <label className="flex items-center gap-2 text-sm text-ink">
@@ -391,11 +507,11 @@ export function ScheduleUpload({
             {icsOptions.mode === "reference-week"
               ? "Only events that occur during the selected seven-day period are imported."
               : icsOptions.mode === "recurring"
-                ? "Only recurring meetings active during the reference week are imported."
+                ? "Only recurring events active during the selected week are imported."
                 : "Every timed event in the file is converted into a weekly commitment."}
           </p>
           {!importMeta?.hasIcsSource && (
-            <p className="text-sm text-muted">Replace the file to change the import mode or reference week.</p>
+            <p className="text-sm text-muted">Replace the file to change the import mode or selected week.</p>
           )}
         </div>
       )}
