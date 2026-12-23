@@ -41,5 +41,5 @@ export function parseScheduleFile(
 export { freeTimeFromCommitments } from "./freeTime";
 export { parseIcsSchedule, suggestReferenceWeekStart } from "./ics";
 export type { IcsImportMode, IcsImportOptions } from "./icsOptions";
-export { ICS_IMPORT_MODES } from "./icsOptions";
+export { formatWeekRange, ICS_IMPORT_MODES } from "./icsOptions";
 export type { DailyHours, ScheduleParseResult, ScheduleSourceKind } from "./types";
