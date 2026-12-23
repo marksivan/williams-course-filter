@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTimeFormat } from "../context/TimeFormatContext";
 import { validateAvailabilityDraft } from "../lib/availability";
@@ -36,7 +36,10 @@ export function AvailabilityPicker({
   const { formatClock } = useTimeFormat();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [clearedRanges, setClearedRanges] = useState<AvailabilityRange[] | null>(null);
   const displayed = consolidateAvailability(ranges);
+  const windowCount = displayed.length;
+  const windowLabel = windowCount === 1 ? "availability window" : "availability windows";
 
   function toggleDay(day: DayCode) {
     onDraftChange({
@@ -71,6 +74,7 @@ export function AvailabilityPicker({
     onChange(consolidateAvailability(editingId ? [...others, nextRange] : [...ranges, nextRange]));
     setEditingId(null);
     setError(null);
+    setClearedRanges(null);
   }
 
   function editRange(range: AvailabilityRange) {
@@ -85,22 +89,11 @@ export function AvailabilityPicker({
 
   return (
     <section className={embedded ? "" : "rounded-2xl border border-line bg-card p-4"}>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        {!embedded && <h2 className="text-base font-semibold text-ink">Availability</h2>}
-        {displayed.length > 0 && (
-          <button
-            type="button"
-            className="ml-auto text-sm font-medium text-williams-text hover:text-williams-secondary"
-            onClick={() => {
-              onClear();
-              setEditingId(null);
-              setError(null);
-            }}
-          >
-            Clear times
-          </button>
-        )}
-      </div>
+      {!embedded && (
+        <div className="mb-3">
+          <h2 className="text-base font-semibold text-ink">Availability</h2>
+        </div>
+      )}
 
       <fieldset className="mb-2">
         <legend className="mb-2 text-sm font-medium text-ink">Days</legend>
@@ -190,19 +183,55 @@ export function AvailabilityPicker({
         )}
       </div>
 
+      {clearedRanges && (
+        <div
+          className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
+          role="status"
+        >
+          <span>All time ranges cleared</span>
+          <button
+            type="button"
+            className="font-medium text-williams-text hover:text-williams-secondary"
+            onClick={() => {
+              onChange(clearedRanges);
+              setClearedRanges(null);
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
+
       {displayed.length === 0 ? (
         <p className="text-sm text-muted">No times selected. Results show available offerings.</p>
       ) : (
         <>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-medium text-ink">Time ranges ({windowCount})</h3>
+            <span className="group relative">
+              <button
+                type="button"
+                aria-label="Clear all time ranges"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line text-williams-text hover:border-williams-secondary hover:bg-williams-light hover:text-williams-secondary"
+                onClick={() => {
+                  setClearedRanges(ranges);
+                  onClear();
+                  setEditingId(null);
+                  setError(null);
+                }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute right-0 top-full z-10 mt-1 hidden whitespace-nowrap rounded-md border border-line bg-card px-2 py-1 text-xs text-ink shadow-sm group-hover:block group-focus-within:block"
+              >
+                Clear all time ranges
+              </span>
+            </span>
+          </div>
           <p className="mb-2 text-sm text-muted">
-            Filtering by{" "}
-            {displayed
-              .map(
-                (range) =>
-                  `${range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")} ${formatClock(range.startMinutes)}–${formatClock(range.endMinutes)}`,
-              )
-              .join("; ")}
-            .
+            Filtering by {windowCount} {windowLabel}.
           </p>
           <ul className="space-y-1.5">
             {displayed.map((range) => (
@@ -228,7 +257,10 @@ export function AvailabilityPicker({
                     type="button"
                     aria-label="Remove"
                     className="rounded-md p-1 text-muted hover:bg-card hover:text-ink"
-                    onClick={() => onChange(displayed.filter((item) => item.id !== range.id))}
+                    onClick={() => {
+                      onChange(displayed.filter((item) => item.id !== range.id));
+                      setClearedRanges(null);
+                    }}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
