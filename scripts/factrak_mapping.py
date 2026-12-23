@@ -28,7 +28,7 @@ PAGE_SIZE = 100
 MAX_PAGES = 50
 USER_AGENT = (
     "WilliamsCourseFinder/1.0 "
-    "(educational student project; +https://github.com/marksivan/williams-course-filter)"
+    "(educational student project; +https://github.com/marksivan/williams-course-finder)"
 )
 class MappingError(RuntimeError):
     pass
