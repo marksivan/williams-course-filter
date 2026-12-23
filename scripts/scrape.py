@@ -33,7 +33,7 @@ DEFAULT_DATA_DIR = ROOT / "public" / "data"
 CACHE_DIR = Path(__file__).resolve().parent / ".cache"
 USER_AGENT = (
     "WilliamsCourseFinder/1.0 "
-    "(educational student project; +https://github.com/marksivan/williams-course-filter)"
+    "(educational student project; +https://github.com/marksivan/williams-course-finder)"
 )
 REQUEST_TIMEOUT = 30
 REQUEST_DELAY_SECONDS = 1.5
