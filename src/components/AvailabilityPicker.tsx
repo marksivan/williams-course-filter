@@ -224,7 +224,7 @@ export function AvailabilityPicker({
               </button>
               <span
                 role="tooltip"
-                className="pointer-events-none absolute right-0 top-full z-10 mt-1 hidden whitespace-nowrap rounded-md border border-line bg-card px-2 py-1 text-xs text-ink shadow-sm group-hover:block group-focus-within:block"
+                className="pointer-events-none absolute right-full top-1/2 z-10 mr-1.5 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-line bg-card px-2 py-1 text-xs text-ink shadow-sm group-hover:block group-focus-within:block"
               >
                 Clear all time ranges
               </span>
