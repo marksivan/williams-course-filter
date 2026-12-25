@@ -4,7 +4,6 @@ import { AvailabilityPanel } from "./components/AvailabilityPanel";
 import { CourseCard } from "./components/CourseCard";
 import { CourseResults } from "./components/CourseResults";
 import { FilterPanel, sidebarFilterCount } from "./components/FilterPanel";
-import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { ResultsToolbar } from "./components/ResultsToolbar";
 import { SavedCourses } from "./components/SavedCourses";
@@ -282,7 +281,6 @@ export default function App() {
           )}
         </div>
       </main>
-      <Footer />
 
       {filtersOpen && (
         <div className="fixed inset-0 z-30 lg:hidden">
