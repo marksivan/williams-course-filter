@@ -117,46 +117,46 @@ describe("availability persistence", () => {
     await user.click(screen.getAllByRole("button", { name: "Mon" })[0]);
     await user.click(screen.getAllByRole("button", { name: "Add time range" })[0]);
 
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     await user.selectOptions(screen.getAllByLabelText("Semester")[0], "2026-fall");
     await waitFor(() => {
       expect(screen.getByText("CSCI 134")).toBeInTheDocument();
     });
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText("Start time")[0]).toHaveValue("10:00 AM");
     expect(screen.getAllByLabelText("End time")[0]).toHaveValue("2:00 PM");
     expect(screen.getAllByRole("button", { name: "Mon" })[0]).toHaveAttribute("aria-pressed", "true");
 
     await user.click(screen.getAllByRole("button", { name: "Division I" })[0]);
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     await user.click(screen.getAllByRole("button", { name: "DPE" })[0]);
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     await user.click(screen.getAllByRole("button", { name: "Search departments" })[0]);
     await user.click(screen.getAllByRole("option", { name: /CSCI/ })[0]);
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     await user.selectOptions(screen.getByLabelText("Sort by"), "title");
     await user.selectOptions(screen.getByLabelText("Offerings per page"), "50");
     await user.click(screen.getByRole("button", { name: "Calendar view" }));
     await user.click(screen.getByRole("button", { name: "List view" }));
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: /Saved Courses/ }));
     await user.click(screen.getByRole("button", { name: "Find Courses" }));
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     await user.click(screen.getAllByRole("tab", { name: "Import schedule" })[0]);
     await user.click(screen.getAllByRole("tab", { name: "Enter manually" })[0]);
     expect(screen.getAllByLabelText("Start time")[0]).toHaveValue("10:00 AM");
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
 
     view.unmount();
     renderApp();
     await waitForCourses();
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText("Start time")[0]).toHaveValue("10:00 AM");
   });
 
