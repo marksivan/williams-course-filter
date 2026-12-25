@@ -2,7 +2,6 @@ import { Bookmark, Moon, Sun } from "lucide-react";
 import type { ThemeMode } from "../lib/theme";
 
 interface HeaderProps {
-  updatedAt: string | null;
   stale: boolean;
   view: "search" | "saved";
   savedCount: number;
@@ -11,23 +10,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
 }
 
-function formatUpdatedAt(value: string | null): string {
-  if (!value) {
-    return "Data update time unavailable";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return `Last updated ${value}`;
-  }
-  return `Updated ${date.toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "America/New_York",
-  })} ET`;
-}
-
 export function Header({
-  updatedAt,
   stale,
   view,
   savedCount,
@@ -78,7 +61,6 @@ export function Header({
               <span className="hidden sm:inline">{theme === "dark" ? "Light" : "Dark"}</span>
             </button>
           </div>
-          <p className="text-xs text-muted">{formatUpdatedAt(updatedAt)}</p>
           {stale && (
             <p className="text-xs text-consent" role="status">
               Course data may be stale. Check the official catalog before registering.
