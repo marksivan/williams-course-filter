@@ -140,7 +140,6 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col bg-page text-ink">
       <Header
-        updatedAt={updatedAt}
         stale={stale}
         view={view}
         savedCount={saved.savedIds.length}
