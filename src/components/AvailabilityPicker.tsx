@@ -239,12 +239,15 @@ export function AvailabilityPicker({
                 key={range.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm"
               >
-                <span className="min-w-0 whitespace-nowrap text-ink">
-                  {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
-                  {": "}
-                  {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}
+                <span className="min-w-0 flex-1 text-ink">
+                  <span className="block break-words">
+                    {range.days.map((day) => DAY_OPTIONS.find((item) => item.code === day)?.short).join(", ")}
+                  </span>
+                  <span className="block break-words">
+                    {formatClock(range.startMinutes)}–{formatClock(range.endMinutes)}
+                  </span>
                 </span>
-                <span className="flex gap-1">
+                <span className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     aria-label="Edit"

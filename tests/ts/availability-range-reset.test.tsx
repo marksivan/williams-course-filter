@@ -160,7 +160,7 @@ describe("availability range reset", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Undo" })[0]);
 
-    expect(screen.getAllByText("Mon: 10 AM–2 PM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10 AM–2 PM").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Time ranges (1)").length).toBeGreaterThan(0);
     expect(screen.queryByText("All time ranges cleared")).not.toBeInTheDocument();
     expect(screen.queryByText("MATH 140")).not.toBeInTheDocument();
@@ -194,7 +194,7 @@ describe("availability range reset", () => {
     await user.click(screen.getAllByRole("tab", { name: "Enter manually" })[0]);
 
     await user.click(screen.getAllByRole("button", { name: "Clear all time ranges" })[0]);
-    expect(screen.queryByText("Mon: 10:00–14:00")).not.toBeInTheDocument();
+    expect(screen.queryByText("10:00–14:00")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Division III" })[0]).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("button", { name: "DPE" })[0]).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("button", { name: "24h" })[0]).toHaveAttribute("aria-pressed", "true");
